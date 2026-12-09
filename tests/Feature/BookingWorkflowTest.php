@@ -637,6 +637,17 @@ it('validates new passwords consistently for normal and forced changes', functio
     ['new-password', 'different-password', false],
 ]);
 
+it('explains why the banner upload failed', function (int $error, string $message) {
+    $banner = new UploadedFile('', 'banner.png', 'image/png', $error, true);
+
+    $this->actingAs(bookingUser())->post(route('booking.store'), ['banner' => $banner])
+        ->assertSessionHasErrors(['banner' => $message]);
+})->with([
+    'PHP size limit' => [UPLOAD_ERR_INI_SIZE, 'Ukuran banner melebihi batas unggahan server ('.ini_get('upload_max_filesize').'). Pilih file yang lebih kecil.'],
+    'interrupted upload' => [UPLOAD_ERR_PARTIAL, 'Banner hanya terunggah sebagian. Coba unggah kembali.'],
+    'server storage failure' => [UPLOAD_ERR_CANT_WRITE, 'Server gagal menerima banner. Coba lagi atau hubungi admin jika masalah berulang.'],
+]);
+
 it('stores banner and documentation metadata through the shared attachment storage', function (bool $banner) {
     Storage::fake('public');
     Storage::fake('local');

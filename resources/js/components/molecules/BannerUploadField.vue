@@ -19,6 +19,14 @@ const emit = defineEmits<{ change: [] }>();
 const id = useId();
 const preview = useObjectUrl(file);
 
+function formatSize(bytes: number): string {
+    if (bytes < 1024) return `${bytes} B`;
+
+    const inMegabytes = bytes >= 1024 * 1024;
+    const size = bytes / (inMegabytes ? 1024 * 1024 : 1024);
+    return `${size.toLocaleString('id-ID', { maximumFractionDigits: 2 })} ${inMegabytes ? 'MB' : 'KB'}`;
+}
+
 function selectFile([selected]: File[]) {
     file.value = selected;
     emit('change');
@@ -66,7 +74,7 @@ function clearFile() {
             class="mt-2 text-sm break-words text-slate-600"
             role="status"
         >
-            {{ file.name }}
+            {{ file.name }} ({{ formatSize(file.size) }})
         </p>
     </FormField>
 </template>

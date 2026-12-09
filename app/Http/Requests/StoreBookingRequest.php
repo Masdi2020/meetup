@@ -5,6 +5,7 @@ namespace App\Http\Requests;
 use App\Models\Role;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
@@ -78,6 +79,19 @@ class StoreBookingRequest extends FormRequest
     /** @return array<string, string> */
     public function messages(): array
     {
-        return BookingTimeRules::MESSAGES;
+        $banner = $this->file('banner');
+
+        return [
+            ...BookingTimeRules::MESSAGES,
+            'banner.max' => 'Ukuran banner melebihi 5 MB. Kompres gambar atau pilih file yang lebih kecil.',
+            'banner.image' => 'Pilih gambar banner berformat JPG atau PNG.',
+            'banner.mimes' => 'Pilih gambar banner berformat JPG atau PNG.',
+            'banner.uploaded' => match ($banner instanceof UploadedFile ? $banner->getError() : null) {
+                UPLOAD_ERR_INI_SIZE => 'Ukuran banner melebihi batas unggahan server ('.ini_get('upload_max_filesize').'). Pilih file yang lebih kecil.',
+                UPLOAD_ERR_FORM_SIZE => 'Ukuran banner melebihi batas unggahan formulir. Pilih file yang lebih kecil.',
+                UPLOAD_ERR_PARTIAL => 'Banner hanya terunggah sebagian. Coba unggah kembali.',
+                default => 'Server gagal menerima banner. Coba lagi atau hubungi admin jika masalah berulang.',
+            },
+        ];
     }
 }
