@@ -55,15 +55,7 @@ const { goToPage } = useAdminFilters(historyIndex.url(), {
 });
 
 const openEditModal = (booking: BookingHistory) => {
-    const [start, end] = booking.time.split(' - ');
-    editingBooking.value = {
-        id: booking.id,
-        room_id: booking.room_id,
-        title: booking.title,
-        date: booking.date,
-        start_time: start,
-        end_time: end,
-    };
+    editingBooking.value = booking;
 };
 
 const closeEditModal = () => {
@@ -199,7 +191,7 @@ const finishBooking = () => {
     <div class="app-page history-page">
         <PageHeader title="Riwayat Peminjaman Ruang Rapat" />
 
-        <div class="page-card">
+        <div class="page-grid">
             <div class="filter">
                 <select
                     v-model="filterStatus"
@@ -430,12 +422,6 @@ const finishBooking = () => {
 </template>
 
 <style scoped>
-.page-card {
-    display: grid;
-    min-width: 0;
-    gap: var(--ui-gap);
-}
-
 .filter {
     width: min(100%, 280px);
 }
@@ -462,7 +448,7 @@ td {
     color: var(--ui-text);
 }
 
-tbody tr:hover {
+tbody.history-tbody tr:hover {
     background: #f6f8fc;
 }
 
