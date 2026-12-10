@@ -706,6 +706,15 @@ it('keeps the previous minutes when storing the replacement fails', function () 
     expect($booking->attachments()->count())->toBe(1);
 });
 
+it('rejects meeting minutes larger than five megabytes', function () {
+    $user = bookingUser();
+    $booking = bookingRecord($user, bookingRoom(), 'FINISHED');
+
+    $this->actingAs($user)->post(route('booking.results.meeting-minutes', $booking), [
+        'meeting_minutes' => UploadedFile::fake()->create('minutes.pdf', 5121, 'application/pdf'),
+    ])->assertSessionHasErrors('meeting_minutes');
+});
+
 it('replaces minutes after the new file is stored', function () {
     Storage::fake('public');
     Storage::fake('local');
@@ -720,7 +729,7 @@ it('replaces minutes after the new file is stored', function () {
     ]);
 
     $this->actingAs($user)->post(route('booking.results.meeting-minutes', $booking), [
-        'meeting_minutes' => UploadedFile::fake()->create('new.pdf', 1, 'application/pdf'),
+        'meeting_minutes' => UploadedFile::fake()->create('new.pdf', 5120, 'application/pdf'),
     ])->assertRedirect()->assertSessionHasNoErrors();
 
     $this->assertSoftDeleted($previous);

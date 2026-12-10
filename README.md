@@ -213,7 +213,7 @@ Waktu peminjaman menggunakan menit `00`, `15`, `30`, atau `45`. Waktu selesai ha
 | ----------------- | -------------- | ----------------------------------------------------- |
 | Banner peminjaman | JPG, JPEG, PNG | 5 MB per file                                         |
 | Dokumentasi rapat | JPG, JPEG, PNG | 5 MB per file, maksimal 10 file per permintaan unggah |
-| Notulen rapat     | PDF, DOC, DOCX | 10 MB per file                                        |
+| Notulen rapat     | PDF, DOC, DOCX | 5 MB per file                                         |
 
 Hasil rapat hanya dapat dikelola setelah peminjaman `FINISHED`. Unggahan notulen baru menggantikan notulen sebelumnya.
 
