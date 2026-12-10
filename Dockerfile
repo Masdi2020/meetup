@@ -122,6 +122,8 @@ RUN composer dump-autoload \
         bootstrap/cache \
     && chown -R www-data:www-data storage bootstrap/cache
 
+RUN echo 'upload_max_filesize = 5M' > "$PHP_INI_DIR/conf.d/uploads.ini"
+
 CMD ["php-fpm"]
 
 # =========================================

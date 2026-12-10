@@ -15,7 +15,7 @@ class UploadMeetingMinutesRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'meeting_minutes' => ['required', 'file', 'mimes:pdf,doc,docx', 'max:10240'],
+            'meeting_minutes' => ['required', 'file', 'mimes:pdf,doc,docx', 'max:5120'],
         ];
     }
 }

@@ -99,10 +99,10 @@ function selectMinutes([file]: File[]) {
     feedback.value = '';
     minutesForm.clearErrors();
 
-    if (!/\.(pdf|doc|docx)$/i.test(file.name) || file.size > 10 * 1024 * 1024) {
+    if (!/\.(pdf|doc|docx)$/i.test(file.name) || file.size > 5 * 1024 * 1024) {
         minutesForm.setError(
             'meeting_minutes',
-            'Gunakan PDF, DOC, atau DOCX dengan ukuran maksimal 10 MB.',
+            'Gunakan PDF, DOC, atau DOCX dengan ukuran maksimal 5 MB.',
         );
 
         return;
@@ -341,7 +341,7 @@ onBeforeUnmount(() => {
                         ? 'Ganti file notulensi'
                         : 'Pilih file notulensi'
                 "
-                hint="PDF, DOC, atau DOCX · Maks. 10 MB"
+                hint="PDF, DOC, atau DOCX · Maks. 5 MB"
                 accept=".pdf,.doc,.docx"
                 :disabled="busy"
                 @select="selectMinutes"
