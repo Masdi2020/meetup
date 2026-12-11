@@ -5,10 +5,9 @@ import { ref, watch } from 'vue';
 import {
     ActionIconButton,
     AddButton,
-    AppButton,
     BookingStatusBadge,
 } from '@/components/atoms';
-import { PageHeader } from '@/components/molecules';
+import { PageHeader, PagePagination } from '@/components/molecules';
 import {
     AppModal,
     BookingEditModal,
@@ -17,6 +16,7 @@ import {
 } from '@/components/organisms';
 import { useAdminFilters } from '@/composables/admin/useAdminFilters';
 import { useBookingPageUpdates } from '@/composables/useBookingUpdates';
+import { bookingStatusLabel } from '@/lib/eventStatusLabels';
 import {
     index as bookingIndex,
     update,
@@ -218,7 +218,7 @@ const page = usePage<{ auth: Auth }>();
                         :key="status.value"
                         :value="status.value"
                     >
-                        {{ status.label }}
+                        {{ bookingStatusLabel(status.value) }}
                     </option>
                 </select>
             </div>
@@ -329,29 +329,12 @@ const page = usePage<{ auth: Auth }>();
                     </tbody>
                 </table>
             </div>
-            <div
-                v-if="histories.last_page > 1 || histories.current_page > 1"
-                class="flex items-center justify-center gap-3"
-            >
-                <AppButton
-                    variant="outline"
-                    size="sm"
-                    :disabled="histories.current_page <= 1"
-                    @click="goToPage(histories.current_page - 1)"
-                    >Sebelumnya</AppButton
-                >
-                <span class="text-sm text-gray-600"
-                    >Halaman {{ histories.current_page }} dari
-                    {{ histories.last_page }}</span
-                >
-                <AppButton
-                    variant="outline"
-                    size="sm"
-                    :disabled="histories.current_page >= histories.last_page"
-                    @click="goToPage(histories.current_page + 1)"
-                    >Berikutnya</AppButton
-                >
-            </div>
+            <PagePagination
+                label="Halaman riwayat peminjaman"
+                :current-page="histories.current_page"
+                :last-page="histories.last_page"
+                @navigate="goToPage"
+            />
         </div>
 
         <AppModal

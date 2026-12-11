@@ -370,7 +370,7 @@ const formattedSelectedDate = computed(() => {
     font-size: 12px;
 }
 .calendar :deep(.pending-event) {
-    border: 2px dashed #7e22ce;
+    border: 2px dashed #92400e;
 }
 .calendar :deep(.today-label) {
     display: inline-block;

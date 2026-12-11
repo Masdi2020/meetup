@@ -208,6 +208,7 @@ function deleteUser() {
             v-model="search"
             placeholder="Cari nama atau username..."
             :filter-columns="1"
+            :filters-active="Boolean(roleFilter)"
             @search="applyFilters"
             @reset="resetFilters"
         >

@@ -1,8 +1,7 @@
 <script setup lang="ts">
-import { router } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 import { ActionIconButton, AppSelect } from '@/components/atoms';
-import { PageHeader, StatCard } from '@/components/molecules';
+import { PageHeader, PagePagination, StatCard } from '@/components/molecules';
 import { AdminSearchPanel, DetailModal } from '@/components/organisms';
 import { useAdminFilters } from '@/composables/admin/useAdminFilters';
 import { useModalManager } from '@/composables/useModal';
@@ -24,7 +23,7 @@ const props = defineProps<{
 
 const search = ref(props.filters.search);
 const roleFilter = ref(props.filters.role);
-const { applyFilters, resetFilters } = useAdminFilters(index.url(), {
+const { applyFilters, resetFilters, goToPage } = useAdminFilters(index.url(), {
     debouncedSources: [search],
     instantSources: [roleFilter],
     query: () => ({ search: search.value, role: roleFilter.value }),
@@ -127,6 +126,7 @@ function formatValue(value: unknown) {
             v-model="search"
             placeholder="Cari aktivitas..."
             :filter-columns="1"
+            :filters-active="Boolean(roleFilter)"
             @search="applyFilters"
             @reset="resetFilters"
         >
@@ -250,39 +250,12 @@ function formatValue(value: unknown) {
             </div>
 
             <!-- Pagination -->
-            <div
-                v-if="props.audits.last_page > 1"
-                class="flex flex-wrap items-center justify-center gap-2 border-t p-4"
-            >
-                <template
-                    v-for="(link, index) in props.audits.links"
-                    :key="index"
-                >
-                    <button
-                        v-if="link.url"
-                        type="button"
-                        class="rounded-lg border px-3 py-2 text-sm"
-                        :class="
-                            link.active
-                                ? 'bg-blue-600 text-white'
-                                : 'hover:bg-gray-100'
-                        "
-                        @click="
-                            router.visit(link.url, {
-                                preserveState: true,
-                                preserveScroll: true,
-                            })
-                        "
-                        v-html="link.label"
-                    />
-
-                    <span
-                        v-else
-                        class="px-3 py-2 text-sm text-gray-400"
-                        v-html="link.label"
-                    />
-                </template>
-            </div>
+            <PagePagination
+                label="Halaman audit"
+                :current-page="audits.current_page"
+                :last-page="audits.last_page"
+                @navigate="goToPage"
+            />
         </div>
 
         <DetailModal

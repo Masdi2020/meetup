@@ -164,7 +164,7 @@ const isDrawerActive = computed(
             @toggle="isOpen = !isOpen"
         >
             <template #sidebar-footer>
-                <LogoutButton :compact="!isOpen" />
+                <LogoutButton compact />
             </template>
         </Sidebar>
 
@@ -178,7 +178,7 @@ const isDrawerActive = computed(
                 :key="tab.to"
                 :href="tab.to"
                 class="bottom-navigation__item"
-                :class="{ 'is-active': tab.to === activeMenuTo }"
+                :class="{ 'is-active': !isOpen && tab.to === activeMenuTo }"
                 :aria-current="tab.to === activeMenuTo ? 'page' : undefined"
             >
                 <component :is="tab.icon" :size="20" aria-hidden="true" />

@@ -446,13 +446,20 @@ const toggleLabel = computed(() =>
     position: relative;
     z-index: 1;
     display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
     gap: 10px;
     padding: 14px;
     border-top: 1px solid rgb(255 255 255 / 9%);
     background: rgb(3 10 30 / 18%);
 }
 
+.sidebar__footer > .sidebar__group-label {
+    grid-column: 1 / -1;
+}
+
 .sidebar--collapsed .sidebar__footer {
+    grid-template-columns: 1fr;
     padding: 14px 10px;
 }
 

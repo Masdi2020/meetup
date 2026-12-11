@@ -5,6 +5,7 @@ export { default as CheckboxGroup } from './CheckboxGroup.vue';
 export { default as FormField } from './FormField.vue';
 export { default as LogoutButton } from './LogoutButton.vue';
 export { default as PageHeader } from './PageHeader.vue';
+export { default as PagePagination } from './PagePagination.vue';
 export { default as PasswordField } from './PasswordField.vue';
 export { default as RoomSelector } from './RoomSelector.vue';
 export { default as RoomSummaryCard } from './RoomSummaryCard.vue';

@@ -10,6 +10,7 @@ import type {
     BookingExportPayload,
     BookingExportOptions,
 } from '@/lib/bookingExport';
+import { bookingStatusLabel } from '@/lib/eventStatusLabels';
 import { exportData } from '@/routes/admin/bookings';
 import type { BookingStatus } from '@/types/admin';
 
@@ -380,7 +381,7 @@ watch(
                             :disabled="exportBusy"
                             class="h-4 w-4 rounded border-gray-300 text-blue-600"
                         />
-                        <span>{{ status.label }}</span>
+                        <span>{{ bookingStatusLabel(status.value) }}</span>
                     </label>
                 </div>
             </div>
