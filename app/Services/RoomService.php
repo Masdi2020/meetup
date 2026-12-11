@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Room;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Collection as SupportCollection;
 use Illuminate\Support\Facades\DB;
 
@@ -99,12 +100,7 @@ class RoomService
         DB::transaction(function () use ($data, $actorId, $room) {
             $oldValues = $this->auditValues($room);
 
-            $room->update([
-                'name' => $data['name'],
-                'capacity' => $data['capacity'],
-                'location' => $data['location'],
-                'is_available' => $data['is_available'] ?? $room->is_available,
-            ]);
+            $room->update(Arr::only($data, ['name', 'capacity', 'location', 'is_available']));
 
             if (isset($data['facilities'])) {
                 $room->facilities()->sync($data['facilities']);

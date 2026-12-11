@@ -1,31 +1,19 @@
 <script setup lang="ts">
-import { router, useForm } from '@inertiajs/vue3';
+import { router } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
-import {
-    ActionIconButton,
-    AddButton,
-    AppButton,
-    AppInput,
-} from '@/components/atoms';
-import {
-    CheckboxField,
-    CheckboxGroup,
-    FormField,
-    PageHeader,
-    StatCard,
-} from '@/components/molecules';
+import { ActionIconButton, AddButton } from '@/components/atoms';
+import RoomStatusSwitch from '@/components/atoms/RoomStatusSwitch.vue';
+import { PageHeader, StatCard } from '@/components/molecules';
 import {
     AdminSearchPanel,
     AppModal,
-    ConfirmModal,
     DetailModal,
 } from '@/components/organisms';
+import RoomForm from '@/components/organisms/RoomForm.vue';
 import { useAdminFilters } from '@/composables/admin/useAdminFilters';
 import { useModalManager } from '@/composables/useModal';
 import {
     index,
-    store,
-    update,
     toggleAvailability as toggleRoomAvailability,
 } from '@/routes/admin/rooms';
 import type { AdminRoom as Room, FacilityOption } from '@/types/admin';
@@ -43,17 +31,9 @@ const { openModal, closeModal, isModalOpen } = useModalManager<
     'detail' | 'form'
 >();
 const showFormModal = computed(() => isModalOpen('form'));
-const isEditing = ref(false);
+const editingCardId = ref<number | null>(null);
 const selectedRoom = ref<Room | null>(null);
-const roomToToggle = ref<Room | null>(null);
-
-const roomForm = useForm({
-    name: '',
-    capacity: 1,
-    location: '',
-    is_available: true,
-    facilities: [] as number[],
-});
+const updatingStatus = ref(false);
 
 const rooms = computed(() => props.rooms);
 const { applyFilters, resetFilters } = useAdminFilters(index.url(), {
@@ -64,42 +44,27 @@ const { applyFilters, resetFilters } = useAdminFilters(index.url(), {
     },
 });
 
+const hasEditingCard = computed(() =>
+    rooms.value.some((room) => room.id === editingCardId.value),
+);
+
 const totalCapacity = computed(() =>
     rooms.value.reduce((total, room) => total + room.capacity, 0),
 );
 
-const totalFacilities = computed(() =>
-    rooms.value.reduce((total, room) => total + room.facilities.length, 0),
-);
-
 function openCreateModal() {
-    isEditing.value = false;
     selectedRoom.value = null;
-    roomForm.reset();
-    roomForm.capacity = 1;
-    roomForm.is_available = true;
-    roomForm.facilities = [];
     openModal('form');
 }
 
 function openEditModal(room: Room) {
-    isEditing.value = true;
     selectedRoom.value = room;
-    roomForm.name = room.name;
-    roomForm.capacity = room.capacity;
-    roomForm.location = room.location;
-    roomForm.is_available = room.is_available;
-    roomForm.facilities = [...room.facility_ids];
     openModal('form');
 }
 
 function closeFormModal() {
     closeModal();
     selectedRoom.value = null;
-    roomForm.reset();
-    roomForm.capacity = 1;
-    roomForm.is_available = true;
-    roomForm.facilities = [];
 }
 
 function openDetailModal(room: Room) {
@@ -112,41 +77,20 @@ function closeDetailModal() {
     selectedRoom.value = null;
 }
 
-function submitRoomForm() {
-    if (isEditing.value && selectedRoom.value) {
-        roomForm.put(update.url(selectedRoom.value.id), {
-            preserveScroll: true,
-            onSuccess: () => closeFormModal(),
-        });
-
+function toggleAvailability(room: Room) {
+    if (updatingStatus.value) {
         return;
     }
 
-    roomForm.post(store.url(), {
-        preserveScroll: true,
-        onSuccess: () => closeFormModal(),
-    });
-}
-
-function openAvailabilityModal(room: Room) {
-    roomToToggle.value = room;
-}
-
-function closeAvailabilityModal() {
-    roomToToggle.value = null;
-}
-
-function toggleAvailability() {
-    if (!roomToToggle.value) {
-        return;
-    }
-
+    updatingStatus.value = true;
     router.patch(
-        toggleRoomAvailability.url(roomToToggle.value.id),
+        toggleRoomAvailability.url(room.id),
         {},
         {
             preserveScroll: true,
-            onSuccess: () => closeAvailabilityModal(),
+            onFinish: () => {
+                updatingStatus.value = false;
+            },
         },
     );
 }
@@ -164,7 +108,6 @@ function toggleAvailability() {
         <div class="stats-grid">
             <StatCard label="Total Ruangan" :value="rooms.length" />
             <StatCard label="Total Kapasitas" :value="totalCapacity" />
-            <StatCard label="Total Fasilitas" :value="totalFacilities" />
         </div>
         <AdminSearchPanel
             v-model="search"
@@ -173,7 +116,66 @@ function toggleAvailability() {
             @reset="resetFilters"
         />
 
-        <div class="ui-card overflow-x-auto">
+        <ul class="grid gap-3 md:hidden">
+            <li
+                v-for="room in rooms"
+                :key="room.id"
+                class="ui-card min-w-0 px-3 py-2"
+            >
+                <RoomForm
+                    v-if="editingCardId === room.id"
+                    compact
+                    :room="room"
+                    :facilities="facilities ?? []"
+                    @close="editingCardId = null"
+                />
+                <template v-else>
+                    <div class="flex items-start justify-between gap-3">
+                        <div class="min-w-0">
+                            <h2 class="font-semibold wrap-anywhere">
+                                {{ room.name }}
+                            </h2>
+                            <p
+                                class="mt-1 text-sm wrap-anywhere text-slate-600"
+                            >
+                                {{ room.location }} · {{ room.capacity }} orang
+                            </p>
+                        </div>
+                        <ActionIconButton
+                            class="size-11"
+                            action="edit"
+                            :label="`Edit ${room.name}`"
+                            :disabled="hasEditingCard || updatingStatus"
+                            @click="editingCardId = room.id"
+                        />
+                    </div>
+                    <div class="flex items-center justify-between gap-3">
+                        <p
+                            class="min-w-0 flex-1 text-xs leading-relaxed wrap-anywhere text-slate-600"
+                        >
+                            <span class="sr-only">Fasilitas: </span
+                            >{{
+                                room.facilities.join(', ') ||
+                                'Belum ada fasilitas'
+                            }}
+                        </p>
+                        <RoomStatusSwitch
+                            :active="room.is_available"
+                            :room-name="room.name"
+                            :disabled="updatingStatus"
+                            @click="toggleAvailability(room)"
+                        />
+                    </div>
+                </template>
+            </li>
+        </ul>
+        <p
+            v-if="!rooms.length"
+            class="ui-card p-4 text-sm text-slate-600 md:hidden"
+        >
+            Tidak ada ruangan yang ditemukan.
+        </p>
+        <div class="ui-card hidden overflow-x-auto md:block">
             <table class="w-full min-w-[900px]">
                 <thead class="bg-gray-100">
                     <tr class="text-left text-sm">
@@ -203,16 +205,12 @@ function toggleAvailability() {
                         <td class="px-5 py-4">{{ room.capacity }} Orang</td>
 
                         <td class="px-5 py-4">
-                            <span
-                                :class="
-                                    room.is_available
-                                        ? 'bg-emerald-100 text-emerald-700'
-                                        : 'bg-gray-200 text-gray-700'
-                                "
-                                class="rounded-full px-2.5 py-1 text-xs font-semibold"
-                            >
-                                {{ room.is_available ? 'Aktif' : 'Nonaktif' }}
-                            </span>
+                            <RoomStatusSwitch
+                                :active="room.is_available"
+                                :room-name="room.name"
+                                :disabled="updatingStatus"
+                                @click="toggleAvailability(room)"
+                            />
                         </td>
 
                         <td class="px-5 py-4">
@@ -237,15 +235,6 @@ function toggleAvailability() {
                                 <ActionIconButton
                                     action="edit"
                                     @click="openEditModal(room)"
-                                />
-
-                                <ActionIconButton
-                                    :action="
-                                        room.is_available
-                                            ? 'deactivate'
-                                            : 'activate'
-                                    "
-                                    @click="openAvailabilityModal(room)"
                                 />
                             </div>
                         </td>
@@ -311,82 +300,15 @@ function toggleAvailability() {
 
         <AppModal
             v-if="showFormModal"
-            :title="isEditing ? 'Edit Ruangan' : 'Tambah Ruangan'"
+            :title="selectedRoom ? 'Edit Ruangan' : 'Tambah Ruangan'"
             max-width="xl"
             @close="closeFormModal"
         >
-            <form @submit.prevent="submitRoomForm" class="space-y-field">
-                <FormField label="Nama Ruangan" appearance="admin" required
-                    ><AppInput
-                        v-model="roomForm.name"
-                        appearance="admin"
-                        required
-                /></FormField>
-
-                <div class="grid gap-field md:grid-cols-2">
-                    <FormField label="Kapasitas" appearance="admin" required
-                        ><AppInput
-                            v-model="roomForm.capacity"
-                            appearance="admin"
-                            type="number"
-                            min="1"
-                            required
-                    /></FormField>
-
-                    <FormField label="Lokasi" appearance="admin" required
-                        ><AppInput
-                            v-model="roomForm.location"
-                            appearance="admin"
-                            required
-                    /></FormField>
-                </div>
-
-                <CheckboxGroup
-                    v-model="roomForm.facilities"
-                    label="Fasilitas"
-                    :options="props.facilities ?? []"
-                />
-
-                <CheckboxField
-                    v-model="roomForm.is_available"
-                    label="Aktif tersedia untuk booking"
-                />
-
-                <div class="flex justify-end gap-action pt-2">
-                    <AppButton
-                        type="button"
-                        @click="closeFormModal"
-                        variant="neutral"
-                        size="sm"
-                    >
-                        Batal
-                    </AppButton>
-
-                    <AppButton
-                        type="submit"
-                        variant="primary"
-                        size="sm"
-                        :disabled="roomForm.processing"
-                    >
-                        {{ isEditing ? 'Simpan Perubahan' : 'Tambah Ruangan' }}
-                    </AppButton>
-                </div>
-            </form>
+            <RoomForm
+                :room="selectedRoom"
+                :facilities="facilities ?? []"
+                @close="closeFormModal"
+            />
         </AppModal>
-        <ConfirmModal
-            v-if="roomToToggle"
-            :title="
-                roomToToggle.is_available
-                    ? 'Nonaktifkan Ruangan'
-                    : 'Aktifkan Ruangan'
-            "
-            :message="`${roomToToggle.is_available ? 'Nonaktifkan' : 'Aktifkan'} ruangan ${roomToToggle.name}?`"
-            :confirm-label="
-                roomToToggle.is_available ? 'Nonaktifkan' : 'Aktifkan'
-            "
-            :tone="roomToToggle.is_available ? 'danger' : 'primary'"
-            @close="closeAvailabilityModal"
-            @confirm="toggleAvailability"
-        />
     </div>
 </template>

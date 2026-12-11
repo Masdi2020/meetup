@@ -1,12 +1,9 @@
 <script setup lang="ts">
 import { router, usePage } from '@inertiajs/vue3';
 import { FileText } from '@lucide/vue';
+import { useMediaQuery } from '@vueuse/core';
 import { ref, watch } from 'vue';
-import {
-    ActionIconButton,
-    AddButton,
-    BookingStatusBadge,
-} from '@/components/atoms';
+import { ActionIconButton, BookingStatusBadge } from '@/components/atoms';
 import { PageHeader, PagePagination } from '@/components/molecules';
 import {
     AppModal,
@@ -14,15 +11,11 @@ import {
     BookingResults,
     ConfirmModal,
 } from '@/components/organisms';
+import BookingSheet from '@/components/organisms/BookingSheet.vue';
 import { useAdminFilters } from '@/composables/admin/useAdminFilters';
 import { useBookingPageUpdates } from '@/composables/useBookingUpdates';
 import { bookingStatusLabel } from '@/lib/eventStatusLabels';
-import {
-    index as bookingIndex,
-    update,
-    cancel,
-    finish,
-} from '@/routes/booking';
+import { update, cancel, finish } from '@/routes/booking';
 import {
     documentation,
     meetingMinutes,
@@ -38,6 +31,7 @@ import type {
     BookingHistoryStatus,
     HistoryStatusOption,
 } from '@/types/booking';
+import type { BookingRoom } from '@/types/room';
 
 const bookingToCancel = ref<number | null>(null);
 const isCancelling = ref(false);
@@ -48,6 +42,7 @@ const selectedResultsBooking = ref<BookingHistory | null>(null);
 const showResultsModal = ref(false);
 const editingBooking = ref<BookingEdit | null>(null);
 const props = defineProps<{
+    bookableRooms: BookingRoom[];
     histories: Pagination<BookingHistory> & { per_page: number };
     statuses: HistoryStatusOption[];
     filters: { status: BookingHistoryStatus | '' };
@@ -192,16 +187,16 @@ const finishBooking = () => {
         },
     );
 };
+const isMobile = useMediaQuery('(max-width: 768px)');
 const page = usePage<{ auth: Auth }>();
 </script>
 
 <template>
     <div class="app-page history-page">
         <PageHeader title="Riwayat Peminjaman Ruang Rapat">
-            <AddButton
-                v-if="page.props.auth.user?.role === 'user'"
-                label="Peminjaman"
-                :href="bookingIndex.url()"
+            <BookingSheet
+                v-if="isMobile && page.props.auth.user?.role === 'user'"
+                :rooms="bookableRooms"
             />
         </PageHeader>
 

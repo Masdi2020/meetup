@@ -2,19 +2,18 @@
 import { router, usePage } from '@inertiajs/vue3';
 import { useMediaQuery } from '@vueuse/core';
 import { ref, computed, watch } from 'vue';
-import { AddButton } from '@/components/atoms';
 import { PageHeader, RoomSelector } from '@/components/molecules';
 import { Calendar, RoomDetailModal } from '@/components/organisms';
+import BookingSheet from '@/components/organisms/BookingSheet.vue';
 import { useBookingPageUpdates } from '@/composables/useBookingUpdates';
 import { getRoomColor } from '@/lib/roomColors';
 import { index } from '@/routes/availability';
-import { index as bookingIndex } from '@/routes/booking';
 import type { Auth } from '@/types/auth';
 import type { CalendarEvent } from '@/types/calendar';
-import type { RoomDetails } from '@/types/room';
+import type { BookingRoom, RoomDetails } from '@/types/room';
 
 const props = defineProps<{
-    rooms: RoomDetails[];
+    rooms: (BookingRoom & { is_available: boolean })[];
     events: CalendarEvent[];
     month: number;
     year: number;
@@ -24,6 +23,9 @@ const props = defineProps<{
 }>();
 
 const rooms = props.rooms;
+const bookableRooms = computed(() =>
+    props.rooms.filter((room) => room.is_available),
+);
 const page = usePage<{ auth: Auth }>();
 const isMobile = useMediaQuery('(max-width: 768px)');
 
@@ -79,10 +81,9 @@ watch(selectedRoomIds, () => {
 <template>
     <div class="app-page availability">
         <PageHeader title="Ketersediaan Ruangan">
-            <AddButton
-                v-if="page.props.auth.user?.role === 'user'"
-                label="Peminjaman"
-                :href="bookingIndex.url()"
+            <BookingSheet
+                v-if="isMobile && page.props.auth.user?.role === 'user'"
+                :rooms="bookableRooms"
             />
         </PageHeader>
 

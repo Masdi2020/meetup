@@ -123,3 +123,14 @@ it('validates history filters and page numbers', function (array $query, string 
     'status array' => [['status' => ['Finished']], 'status'],
     'negative page' => [['page' => -1], 'page'],
 ]);
+
+it('offers available rooms for a new booking from history', function () {
+    $owner = historyOwner('booking-owner');
+    $room = Room::create(['name' => 'Open room', 'location' => 'Office', 'capacity' => 8, 'is_available' => true]);
+    Room::create(['name' => 'Closed room', 'location' => 'Office', 'capacity' => 8, 'is_available' => false]);
+
+    $this->actingAs($owner)->get('/riwayat')
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('bookableRooms', 1)
+            ->where('bookableRooms.0.id', $room->id));
+});
