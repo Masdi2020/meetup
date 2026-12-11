@@ -34,35 +34,94 @@ export type NavigationItem = {
 export type Navigation = {
     brand: string;
     items: NavigationItem[];
+    mobile?: {
+        tabs: NavigationItem[];
+        groups: { label: string; items: NavigationItem[] }[];
+    };
 };
 
-const adminItems: NavigationItem[] = [
-    { name: 'Dashboard', icon: LayoutDashboard, to: dashboard.url() },
-    { name: 'Peminjaman', icon: ClipboardList, to: bookingsIndex.url() },
-    { name: 'Ruangan', icon: Building2, to: roomsIndex.url() },
-    { name: 'Fasilitas', icon: Armchair, to: facilitiesIndex.url() },
-    { name: 'Pengguna', icon: Users, to: usersIndex.url() },
+const adminNavigation = {
+    dashboard: {
+        name: 'Dashboard',
+        icon: LayoutDashboard,
+        to: dashboard.url(),
+    },
+    bookings: {
+        name: 'Peminjaman',
+        icon: ClipboardList,
+        to: bookingsIndex.url(),
+    },
+    rooms: { name: 'Ruangan', icon: Building2, to: roomsIndex.url() },
+    facilities: {
+        name: 'Fasilitas',
+        icon: Armchair,
+        to: facilitiesIndex.url(),
+    },
+    users: { name: 'Pengguna', icon: Users, to: usersIndex.url() },
+} satisfies Record<string, NavigationItem>;
+
+const superAdminNavigation = {
+    audit: { name: 'Audit', icon: ScrollText, to: auditsIndex.url() },
+    settings: { name: 'Pengaturan', icon: Settings, to: settings.url() },
+    calendar: {
+        name: 'Kalender Ruangan',
+        icon: CalendarDays,
+        to: availabilityIndex.url(),
+    },
+    display: { name: 'Display', icon: MonitorPlay, to: displayIndex.url() },
+} satisfies Record<string, NavigationItem>;
+
+const userNavigation = {
+    rooms: { name: 'Ruangan', icon: CalendarDays, to: availabilityIndex.url() },
+    booking: {
+        name: 'Peminjaman',
+        icon: ClipboardList,
+        to: bookingIndex.url(),
+    },
+    history: { name: 'Riwayat', icon: HistoryIcon, to: historyIndex.url() },
+} satisfies Record<string, NavigationItem>;
+
+const adminTabs = [
+    adminNavigation.dashboard,
+    adminNavigation.bookings,
+    adminNavigation.rooms,
 ];
+const managementGroup = {
+    label: 'Pengelolaan',
+    items: [adminNavigation.facilities, adminNavigation.users],
+};
+
+const adminItems = Object.values(adminNavigation);
 
 export const navigationByRole: Record<UserRole, Navigation> = {
     super_admin: {
         brand: 'Panel Super Admin',
-        items: [
-            ...adminItems,
-            { name: 'Audit', icon: ScrollText, to: auditsIndex.url() },
-            { name: 'Pengaturan', icon: Settings, to: settings.url() },
-
-            {
-                name: 'Kalender Ruangan',
-                icon: CalendarDays,
-                to: availabilityIndex.url(),
-            },
-            { name: 'Display', icon: MonitorPlay, to: displayIndex.url() },
-        ],
+        items: [...adminItems, ...Object.values(superAdminNavigation)],
+        mobile: {
+            tabs: adminTabs,
+            groups: [
+                {
+                    label: 'Operasional',
+                    items: [
+                        superAdminNavigation.calendar,
+                        superAdminNavigation.display,
+                    ],
+                },
+                managementGroup,
+                {
+                    label: 'Sistem',
+                    items: [
+                        superAdminNavigation.audit,
+                        superAdminNavigation.settings,
+                    ],
+                },
+            ],
+        },
     },
     admin: {
         brand: 'Panel Admin',
         items: adminItems,
+        mobile: { tabs: adminTabs, groups: [managementGroup] },
     },
     display: {
         brand: 'Panel Display',
@@ -70,14 +129,10 @@ export const navigationByRole: Record<UserRole, Navigation> = {
     },
     user: {
         brand: 'Panel Pengguna',
-        items: [
-            {
-                name: 'Ruangan',
-                icon: CalendarDays,
-                to: availabilityIndex.url(),
-            },
-            { name: 'Peminjaman', icon: ClipboardList, to: bookingIndex.url() },
-            { name: 'Riwayat', icon: HistoryIcon, to: historyIndex.url() },
-        ],
+        items: Object.values(userNavigation),
+        mobile: {
+            tabs: [userNavigation.rooms, userNavigation.history],
+            groups: [],
+        },
     },
 };

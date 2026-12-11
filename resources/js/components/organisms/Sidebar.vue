@@ -14,6 +14,7 @@ const props = withDefaults(
     defineProps<{
         isOpen: boolean;
         menus: NavigationItem[];
+        menuGroups?: { label: string; items: NavigationItem[] }[];
         brand?: string;
         subtitle?: string;
         activeTo?: string;
@@ -51,6 +52,9 @@ const roleLabel = computed(
             user: 'Pengguna',
         })[props.userRole] ?? props.userRole,
 );
+const toggleLabel = computed(() =>
+    props.isOpen ? 'Ciutkan sidebar' : 'Buka sidebar',
+);
 </script>
 
 <template>
@@ -75,10 +79,11 @@ const roleLabel = computed(
             </Transition>
 
             <button
+                v-if="!menuGroups"
                 type="button"
                 class="sidebar__toggle"
-                :aria-label="isOpen ? 'Ciutkan sidebar' : 'Buka sidebar'"
-                :title="isOpen ? 'Ciutkan sidebar' : 'Buka sidebar'"
+                :aria-label="toggleLabel"
+                :title="toggleLabel"
                 @click="emit('toggle')"
             >
                 <Menu
@@ -91,35 +96,50 @@ const roleLabel = computed(
             </button>
         </header>
 
-        <div v-if="isOpen" class="sidebar__section-label">Navigasi</div>
+        <div v-if="isOpen && !menuGroups" class="sidebar__section-label">
+            Navigasi
+        </div>
 
         <nav class="sidebar__nav">
-            <Link
-                v-for="menu in menus"
-                :key="menu.name"
-                :href="menu.to"
-                class="menu-item"
-                :class="{
-                    'menu-item--collapsed': !isOpen,
-                    'menu-item--active': menu.to === activeTo,
-                }"
-                :title="!isOpen ? menu.name : undefined"
-                :aria-label="!isOpen ? menu.name : undefined"
-                :aria-current="menu.to === activeTo ? 'page' : undefined"
-                :aria-disabled="menu.to === activeTo ? 'true' : undefined"
-                :tabindex="menu.to === activeTo ? -1 : undefined"
-                @click="menu.to === activeTo && $event.preventDefault()"
+            <template
+                v-for="group in menuGroups ?? [{ label: '', items: menus }]"
+                :key="group.label"
             >
-                <span class="menu-item__icon">
-                    <component :is="menu.icon" :size="20" :stroke-width="1.9" />
-                </span>
-                <span class="menu-item__text" :aria-hidden="!isOpen">
-                    {{ menu.name }}
-                </span>
-            </Link>
+                <h2 v-if="group.label" class="sidebar__group-label">
+                    {{ group.label }}
+                </h2>
+                <Link
+                    v-for="menu in group.items"
+                    :key="menu.to"
+                    :href="menu.to"
+                    class="menu-item"
+                    :class="{
+                        'menu-item--collapsed': !isOpen,
+                        'menu-item--active': menu.to === activeTo,
+                    }"
+                    :title="!isOpen ? menu.name : undefined"
+                    :aria-label="!isOpen ? menu.name : undefined"
+                    :aria-current="menu.to === activeTo ? 'page' : undefined"
+                    :aria-disabled="menu.to === activeTo ? 'true' : undefined"
+                    :tabindex="menu.to === activeTo ? -1 : undefined"
+                    @click="menu.to === activeTo && $event.preventDefault()"
+                >
+                    <span class="menu-item__icon">
+                        <component
+                            :is="menu.icon"
+                            :size="20"
+                            :stroke-width="1.9"
+                        />
+                    </span>
+                    <span class="menu-item__text" :aria-hidden="!isOpen">
+                        {{ menu.name }}
+                    </span>
+                </Link>
+            </template>
         </nav>
 
         <footer class="sidebar__footer">
+            <h2 v-if="menuGroups" class="sidebar__group-label">Akun</h2>
             <Link
                 :href="editProfile()"
                 class="user-card"
@@ -287,13 +307,21 @@ const roleLabel = computed(
     transform: scale(0.9);
 }
 
-.sidebar__section-label {
-    padding: 21px 24px 8px;
+.sidebar__section-label,
+.sidebar__group-label {
     color: #829bc9;
     font-size: 10px;
     font-weight: 700;
     letter-spacing: 0.16em;
     text-transform: uppercase;
+}
+
+.sidebar__section-label {
+    padding: 21px 24px 8px;
+}
+
+.sidebar__group-label {
+    padding: 12px 10px 2px;
 }
 
 .sidebar__nav {

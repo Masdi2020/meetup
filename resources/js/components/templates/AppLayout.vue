@@ -1,15 +1,17 @@
 <script setup lang="ts">
-import { router, usePage } from '@inertiajs/vue3';
-import { Menu } from '@lucide/vue';
+import { Link, router, usePage } from '@inertiajs/vue3';
+import { Menu, X } from '@lucide/vue';
 import { computed, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue';
 import { LogoutButton } from '@/components/molecules';
 import { ForceChangePasswordModal, Sidebar } from '@/components/organisms';
 import { navigationByRole } from '@/config/navigation';
 import type { UserRole } from '@/config/navigation';
+import { edit as editProfile } from '@/routes/profile';
 import type { Auth } from '@/types/auth';
 
 const isOpen = ref(true);
 const isMobile = ref(false);
+const menuButton = ref<HTMLButtonElement | null>(null);
 let removeNavigateListener: (() => void) | undefined;
 
 const sidebarOffset = computed(() => {
@@ -63,6 +65,27 @@ const navigation = computed(() => {
     return navigationByRole[role ?? 'user'];
 });
 
+const mobileNavigation = computed(() =>
+    isMobile.value ? navigation.value.mobile : undefined,
+);
+const hasBottomNavigation = computed(() => Boolean(mobileNavigation.value));
+
+watch(
+    [isOpen, hasBottomNavigation],
+    ([open, hasNavbar], [wasOpen, hadNavbar]) => {
+        if (!hasNavbar || !hadNavbar || open === wasOpen) {
+            return;
+        }
+
+        if (open) {
+            document.getElementById('app-navigation')?.focus();
+        } else {
+            menuButton.value?.focus();
+        }
+    },
+    { flush: 'post' },
+);
+
 const currentPath = computed(() => {
     const url = page.url.split(/[?#]/)[0] || '/';
 
@@ -82,17 +105,34 @@ const activeMenuTo = computed(() => {
         })
         .sort((a, b) => b.to.length - a.to.length)[0]?.to;
 });
+const isDrawerActive = computed(
+    () =>
+        isOpen.value ||
+        currentPath.value === editProfile.url() ||
+        mobileNavigation.value?.groups.some((group) =>
+            group.items.some((item) => item.to === activeMenuTo.value),
+        ),
+);
 </script>
 
 <template>
-    <div class="layout">
-        <a class="skip-link" href="#main-content">Lewati ke konten utama</a>
+    <div
+        class="layout"
+        :class="{ 'layout--bottom-navigation': hasBottomNavigation }"
+        @keydown.esc="hasBottomNavigation && (isOpen = false)"
+    >
+        <a
+            class="skip-link"
+            href="#main-content"
+            :inert="hasBottomNavigation && isOpen"
+            >Lewati ke konten utama</a
+        >
         <header class="mobile-header">
             <img src="/favicon.svg" alt="" width="28" height="28" />
             <span>{{ page.props.name }}</span>
         </header>
         <button
-            v-if="isMobile && !isOpen"
+            v-if="isMobile && !isOpen && !hasBottomNavigation"
             class="mobile-menu-button"
             type="button"
             aria-label="Buka menu navigasi"
@@ -104,12 +144,18 @@ const activeMenuTo = computed(() => {
             v-if="isMobile && isOpen"
             class="sidebar-backdrop"
             type="button"
+            :tabindex="hasBottomNavigation ? -1 : undefined"
             aria-label="Tutup menu navigasi"
             @click="isOpen = false"
         />
         <Sidebar
+            id="app-navigation"
+            class="navigation-drawer"
+            :inert="hasBottomNavigation && !isOpen"
+            :tabindex="hasBottomNavigation ? -1 : undefined"
             :is-open="isOpen"
             :menus="navigation.items"
+            :menu-groups="mobileNavigation?.groups"
             :brand="page.props.name"
             :subtitle="navigation.brand"
             :active-to="activeMenuTo"
@@ -122,11 +168,46 @@ const activeMenuTo = computed(() => {
             </template>
         </Sidebar>
 
+        <nav
+            v-if="mobileNavigation"
+            class="bottom-navigation fixed inset-x-0 bottom-0 z-[900] grid auto-cols-fr grid-flow-col border-t border-(--ui-border) bg-(--ui-surface) px-2 shadow-[0_-4px_18px_rgb(15_23_42/8%)]"
+            aria-label="Navigasi utama"
+        >
+            <Link
+                v-for="tab in mobileNavigation.tabs"
+                :key="tab.to"
+                :href="tab.to"
+                class="bottom-navigation__item"
+                :class="{ 'is-active': tab.to === activeMenuTo }"
+                :aria-current="tab.to === activeMenuTo ? 'page' : undefined"
+            >
+                <component :is="tab.icon" :size="20" aria-hidden="true" />
+                {{ tab.name }}
+            </Link>
+            <button
+                ref="menuButton"
+                type="button"
+                class="bottom-navigation__item"
+                :class="{ 'is-active': isDrawerActive }"
+                :aria-expanded="isOpen"
+                aria-controls="app-navigation"
+                @click="isOpen = !isOpen"
+            >
+                <component
+                    :is="isOpen ? X : Menu"
+                    :size="20"
+                    aria-hidden="true"
+                />
+                {{ isOpen ? 'Tutup' : 'Menu' }}
+            </button>
+        </nav>
+
         <ForceChangePasswordModal />
         <main
             id="main-content"
             class="content"
             :class="{ collapsed: !isOpen }"
+            :inert="hasBottomNavigation && isOpen"
             tabindex="-1"
         >
             <div class="content-inner"><slot /></div>
@@ -164,6 +245,32 @@ const activeMenuTo = computed(() => {
 .mobile-header {
     display: none;
 }
+.layout--bottom-navigation {
+    --bottom-navigation-height: calc(64px + env(safe-area-inset-bottom, 0px));
+}
+.bottom-navigation {
+    height: var(--bottom-navigation-height);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+.bottom-navigation__item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    border-radius: var(--ui-radius);
+    color: var(--ui-muted);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+}
+.bottom-navigation__item.is-active {
+    background: var(--ui-surface-soft);
+    color: var(--ui-primary);
+}
+.bottom-navigation__item:focus-visible {
+    outline-offset: -3px;
+}
 .skip-link {
     position: fixed;
     top: 8px;
@@ -184,6 +291,21 @@ const activeMenuTo = computed(() => {
     .content.collapsed {
         margin-left: 0;
         padding-top: 16px;
+    }
+    .layout--bottom-navigation .content {
+        padding-bottom: calc(
+            var(--ui-page-padding) + var(--bottom-navigation-height) +
+                var(--floating-action-space, 0px)
+        );
+    }
+    .layout--bottom-navigation .mobile-header {
+        padding-left: 16px;
+    }
+    .layout--bottom-navigation .navigation-drawer {
+        height: calc(100dvh - var(--bottom-navigation-height));
+    }
+    .layout--bottom-navigation .sidebar-backdrop {
+        bottom: var(--bottom-navigation-height);
     }
     .mobile-header {
         display: flex;

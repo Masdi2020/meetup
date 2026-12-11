@@ -1,7 +1,12 @@
 <script setup lang="ts">
 import { router, useForm } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
-import { ActionIconButton, AppButton, AppInput } from '@/components/atoms';
+import {
+    ActionIconButton,
+    AddButton,
+    AppButton,
+    AppInput,
+} from '@/components/atoms';
 import { FormField, PageHeader, StatCard } from '@/components/molecules';
 import {
     AdminSearchPanel,
@@ -139,9 +144,7 @@ function deleteFacility() {
             title="Fasilitas"
             description="Kelola fasilitas yang tersedia pada ruangan."
         >
-            <AppButton variant="primary" size="lg" @click="openAddModal">
-                + Tambah Fasilitas
-            </AppButton>
+            <AddButton label="Fasilitas" @click="openAddModal" />
         </PageHeader>
 
         <!-- Statistik -->

@@ -1,11 +1,15 @@
 <script setup lang="ts">
-import { router } from '@inertiajs/vue3';
+import { router, usePage } from '@inertiajs/vue3';
+import { useMediaQuery } from '@vueuse/core';
 import { ref, computed, watch } from 'vue';
+import { AddButton } from '@/components/atoms';
 import { PageHeader, RoomSelector } from '@/components/molecules';
 import { Calendar, RoomDetailModal } from '@/components/organisms';
 import { useBookingPageUpdates } from '@/composables/useBookingUpdates';
 import { getRoomColor } from '@/lib/roomColors';
 import { index } from '@/routes/availability';
+import { index as bookingIndex } from '@/routes/booking';
+import type { Auth } from '@/types/auth';
 import type { CalendarEvent } from '@/types/calendar';
 import type { RoomDetails } from '@/types/room';
 
@@ -20,6 +24,8 @@ const props = defineProps<{
 }>();
 
 const rooms = props.rooms;
+const page = usePage<{ auth: Auth }>();
+const isMobile = useMediaQuery('(max-width: 768px)');
 
 useBookingPageUpdates(['events']);
 
@@ -72,14 +78,28 @@ watch(selectedRoomIds, () => {
 
 <template>
     <div class="app-page availability">
-        <PageHeader title="Ketersediaan Ruangan" />
+        <PageHeader title="Ketersediaan Ruangan">
+            <AddButton
+                v-if="page.props.auth.user?.role === 'user'"
+                label="Peminjaman"
+                :href="bookingIndex.url()"
+            />
+        </PageHeader>
 
         <div class="page-grid ui-card ui-card-body">
-            <RoomSelector
-                v-model="selectedRoomIds"
-                :rooms="rooms"
-                @detail="selectedDetailRoom = $event"
-            />
+            <component :is="isMobile ? 'details' : 'div'">
+                <summary
+                    v-if="isMobile"
+                    class="cursor-pointer py-3 text-sm font-semibold text-slate-700"
+                >
+                    Filter ruangan · {{ filteredRooms.length }} dipilih
+                </summary>
+                <RoomSelector
+                    v-model="selectedRoomIds"
+                    :rooms="rooms"
+                    @detail="selectedDetailRoom = $event"
+                />
+            </component>
 
             <div class="calendar-card">
                 <Calendar
@@ -89,6 +109,7 @@ watch(selectedRoomIds, () => {
                     :date="date"
                     :view="view"
                     :room-ids="props.selectedRoomIds"
+                    :collapsible-legend="isMobile"
                     @navigate="loadCalendar"
                     @change-view="changeView"
                 >

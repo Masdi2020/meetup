@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { router, usePage } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
-import { ActionIconButton, AppButton, AppSelect } from '@/components/atoms';
+import { ActionIconButton, AddButton, AppSelect } from '@/components/atoms';
 import { PageHeader, StatCard } from '@/components/molecules';
 import {
     AdminSearchPanel,
@@ -177,14 +177,11 @@ function deleteUser() {
                     : 'Lihat akun dan reset password pengguna.'
             "
         >
-            <AppButton
+            <AddButton
                 v-if="canManageUsers"
+                label="Pengguna"
                 @click="openCreate"
-                variant="primary"
-                size="lg"
-            >
-                + Tambah Pengguna
-            </AppButton>
+            />
         </PageHeader>
 
         <div class="stats-grid">

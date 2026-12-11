@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { router } from '@inertiajs/vue3';
+import { router, usePage } from '@inertiajs/vue3';
 import { FileText } from '@lucide/vue';
 import { ref, watch } from 'vue';
 import {
     ActionIconButton,
+    AddButton,
     AppButton,
     BookingStatusBadge,
 } from '@/components/atoms';
@@ -16,7 +17,12 @@ import {
 } from '@/components/organisms';
 import { useAdminFilters } from '@/composables/admin/useAdminFilters';
 import { useBookingPageUpdates } from '@/composables/useBookingUpdates';
-import { update, cancel, finish } from '@/routes/booking';
+import {
+    index as bookingIndex,
+    update,
+    cancel,
+    finish,
+} from '@/routes/booking';
 import {
     documentation,
     meetingMinutes,
@@ -25,6 +31,7 @@ import {
 } from '@/routes/booking/results';
 import { index as historyIndex } from '@/routes/history';
 import type { Pagination } from '@/types/admin';
+import type { Auth } from '@/types/auth';
 import type {
     BookingEdit,
     BookingHistory,
@@ -185,11 +192,18 @@ const finishBooking = () => {
         },
     );
 };
+const page = usePage<{ auth: Auth }>();
 </script>
 
 <template>
     <div class="app-page history-page">
-        <PageHeader title="Riwayat Peminjaman Ruang Rapat" />
+        <PageHeader title="Riwayat Peminjaman Ruang Rapat">
+            <AddButton
+                v-if="page.props.auth.user?.role === 'user'"
+                label="Peminjaman"
+                :href="bookingIndex.url()"
+            />
+        </PageHeader>
 
         <div class="page-grid">
             <div class="filter">

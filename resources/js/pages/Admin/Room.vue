@@ -1,7 +1,12 @@
 <script setup lang="ts">
 import { router, useForm } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
-import { ActionIconButton, AppButton, AppInput } from '@/components/atoms';
+import {
+    ActionIconButton,
+    AddButton,
+    AppButton,
+    AppInput,
+} from '@/components/atoms';
 import {
     CheckboxField,
     CheckboxGroup,
@@ -153,9 +158,7 @@ function toggleAvailability() {
             title="Ruangan"
             description="Kelola seluruh ruangan yang tersedia."
         >
-            <AppButton @click="openCreateModal" variant="primary" size="lg">
-                + Tambah Ruangan
-            </AppButton>
+            <AddButton label="Ruangan" @click="openCreateModal" />
         </PageHeader>
 
         <div class="stats-grid">

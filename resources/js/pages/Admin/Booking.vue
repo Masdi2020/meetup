@@ -3,6 +3,7 @@ import { router } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
 import {
     ActionIconButton,
+    AddButton,
     AppButton,
     AppSelect,
     AppTextarea,
@@ -299,13 +300,11 @@ function confirmFinish() {
                 >
                     Ekspor Data
                 </AppButton>
-                <AppButton
-                    variant="primary"
+                <AddButton
+                    label="Peminjaman"
                     size="sm"
                     @click="openModal('add')"
-                >
-                    Tambah Peminjaman
-                </AppButton>
+                />
             </div>
         </PageHeader>
 
@@ -339,7 +338,7 @@ function confirmFinish() {
             max-width="3xl"
             @close="closeDetailModal"
         >
-            <div class="grid gap-field md:grid-cols-2">
+            <div class="grid grid-cols-2 gap-field wrap-anywhere">
                 <div>
                     <p class="text-sm text-gray-500">ID Booking</p>
                     <p class="mt-1 font-medium">{{ detailBooking?.id }}</p>
@@ -351,19 +350,13 @@ function confirmFinish() {
                     </p>
                 </div>
                 <div>
-                    <p class="text-sm text-gray-500">Peminjam</p>
-                    <p class="mt-1 font-medium">
-                        {{ detailBooking?.borrower }}
-                    </p>
-                </div>
-                <div>
                     <p class="text-sm text-gray-500">Ruangan</p>
                     <p class="mt-1 font-medium">{{ detailBooking?.room }}</p>
                 </div>
-                <div class="md:col-span-2">
-                    <p class="text-sm text-gray-500">Kegiatan</p>
+                <div>
+                    <p class="text-sm text-gray-500">Jumlah Peserta</p>
                     <p class="mt-1 font-medium">
-                        {{ detailBooking?.activity }}
+                        {{ detailBooking?.participants }} orang
                     </p>
                 </div>
                 <div>
@@ -376,19 +369,31 @@ function confirmFinish() {
                         {{ detailBooking?.start }} - {{ detailBooking?.end }}
                     </p>
                 </div>
-                <div>
+                <div class="col-span-2">
+                    <p class="text-sm text-gray-500">Peminjam</p>
+                    <p class="mt-1 font-medium">
+                        {{ detailBooking?.borrower }}
+                    </p>
+                </div>
+                <div class="col-span-2">
+                    <p class="text-sm text-gray-500">Kegiatan</p>
+                    <p class="mt-1 font-medium">
+                        {{ detailBooking?.activity }}
+                    </p>
+                </div>
+                <div class="col-span-2">
                     <p class="text-sm text-gray-500">Catatan/Request</p>
                     <p class="mt-1 font-medium">
                         {{ detailBooking?.request || '-' }}
                     </p>
                 </div>
-                <div v-if="detailBooking?.processed_notes">
+                <div v-if="detailBooking?.processed_notes" class="col-span-2">
                     <p class="text-sm text-gray-500">Processed Note</p>
                     <p class="mt-1 font-medium">
                         {{ detailBooking.processed_notes }}
                     </p>
                 </div>
-                <div class="md:col-span-2">
+                <div class="col-span-2">
                     <p class="text-sm text-gray-500">Hasil Rapat</p>
                     <BookingResults
                         v-if="detailBooking"

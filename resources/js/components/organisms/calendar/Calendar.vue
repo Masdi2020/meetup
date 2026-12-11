@@ -24,6 +24,7 @@ const props = defineProps<{
     view: 'month' | 'week' | 'day';
     roomIds: number[];
     readonly?: boolean;
+    collapsibleLegend?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -161,7 +162,17 @@ const formattedSelectedDate = computed(() => {
         />
         <h2 v-else class="text-xl font-bold">{{ title }}</h2>
 
-        <div class="calendar-legends" aria-label="Keterangan kalender">
+        <component
+            :is="collapsibleLegend ? 'details' : 'div'"
+            class="calendar-legends"
+            aria-label="Keterangan kalender"
+        >
+            <summary
+                v-if="collapsibleLegend"
+                class="cursor-pointer text-sm font-medium text-slate-700"
+            >
+                Keterangan warna dan status
+            </summary>
             <slot name="room-legend" />
             <div class="calendar-legend">
                 <span class="rounded border bg-white px-2 py-1">Kosong</span>
@@ -176,7 +187,7 @@ const formattedSelectedDate = computed(() => {
                 <BookingStatusBadge appearance="calendar" status="FINISHED" />
                 <span class="today-label">Hari ini</span>
             </div>
-        </div>
+        </component>
         <div
             class="calendar-scroll"
             :class="{ 'month-scroll': props.view === 'month' }"
