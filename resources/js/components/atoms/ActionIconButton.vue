@@ -93,12 +93,8 @@ const actions: Record<
         :aria-label="props.label ?? actions[action].label"
         :title="props.label ?? actions[action].label"
         :class="actions[action].classes"
-        class="inline-flex size-11 shrink-0 items-center justify-center rounded-md transition focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 md:size-8"
+        class="inline-flex size-9 shrink-0 items-center justify-center rounded-md transition focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
     >
-        <component
-            :is="actions[action].icon"
-            class="h-3.5 w-3.5"
-            aria-hidden="true"
-        />
+        <component :is="actions[action].icon" :size="18" aria-hidden="true" />
     </button>
 </template>
