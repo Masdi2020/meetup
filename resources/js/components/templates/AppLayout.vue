@@ -1,8 +1,17 @@
 <script setup lang="ts">
 import { Link, router, usePage } from '@inertiajs/vue3';
 import { Menu, X } from '@lucide/vue';
-import { computed, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue';
+import {
+    computed,
+    nextTick,
+    onBeforeUnmount,
+    onMounted,
+    provide,
+    ref,
+    watch,
+} from 'vue';
 import { LogoutButton } from '@/components/molecules';
+import AccountMenu from '@/components/molecules/AccountMenu.vue';
 import { ForceChangePasswordModal, Sidebar } from '@/components/organisms';
 import { navigationByRole } from '@/config/navigation';
 import type { UserRole } from '@/config/navigation';
@@ -28,7 +37,17 @@ const syncViewport = () => {
     const mobile = window.matchMedia('(max-width: 768px)').matches;
 
     if (mobile !== isMobile.value) {
+        const accountHadFocus =
+            document.activeElement?.closest('.account-menu');
         isOpen.value = !mobile;
+
+        if (accountHadFocus) {
+            nextTick(() =>
+                document
+                    .querySelector<HTMLButtonElement>('.account-trigger')
+                    ?.focus({ preventScroll: true }),
+            );
+        }
     }
 
     isMobile.value = mobile;
@@ -59,6 +78,7 @@ watch(
     { immediate: true },
 );
 
+const isUser = computed(() => page.props.auth.user?.role === 'user');
 const navigation = computed(() => {
     const role = page.props.auth.user?.role as UserRole | undefined;
 
@@ -149,6 +169,8 @@ const isDrawerActive = computed(
             @click="isOpen = false"
         />
         <Sidebar
+            v-if="!isUser || !isMobile"
+            :show-account="!isUser"
             id="app-navigation"
             class="navigation-drawer"
             :inert="isMobile && !isOpen"
@@ -184,7 +206,14 @@ const isDrawerActive = computed(
                 <component :is="tab.icon" :size="20" aria-hidden="true" />
                 {{ tab.name }}
             </Link>
+            <AccountMenu
+                v-if="isUser"
+                mobile
+                :user="page.props.auth.user"
+                :profile-active="currentPath === editProfile.url()"
+            />
             <button
+                v-else
                 ref="menuButton"
                 type="button"
                 class="bottom-navigation__item"
@@ -210,7 +239,18 @@ const isDrawerActive = computed(
             :inert="isMobile && isOpen"
             tabindex="-1"
         >
-            <div class="content-inner"><slot /></div>
+            <div class="content-inner">
+                <header
+                    v-if="isUser && !isMobile"
+                    class="mb-4 flex justify-end"
+                >
+                    <AccountMenu
+                        :user="page.props.auth.user"
+                        :profile-active="currentPath === editProfile.url()"
+                    />
+                </header>
+                <slot />
+            </div>
         </main>
     </div>
 </template>

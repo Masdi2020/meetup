@@ -43,7 +43,7 @@ function saveProfile() {
     form.post(update.url(), {
         preserveState: true,
         preserveScroll: true,
-        only: ['errors', 'flash'],
+        only: ['errors', 'flash', 'auth', 'user'],
         onError: focusInvalidField,
         onSuccess: () => {
             originalProfile.value = {

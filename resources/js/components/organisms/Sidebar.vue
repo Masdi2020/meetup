@@ -3,6 +3,7 @@ import { Link, usePage } from '@inertiajs/vue3';
 import { Menu } from '@lucide/vue';
 import { computed } from 'vue';
 import type { NavigationItem } from '@/config/navigation';
+import { accountInitials, accountRoleLabel } from '@/lib/accountIdentity';
 import { edit as editProfile } from '@/routes/profile';
 
 const page = usePage();
@@ -18,10 +19,12 @@ const props = withDefaults(
         brand?: string;
         subtitle?: string;
         activeTo?: string;
+        showAccount?: boolean;
         userName?: string;
         userRole?: string;
     }>(),
     {
+        showAccount: true,
         brand: 'MEETUP',
         subtitle: 'Meeting Room',
         userName: 'Pengguna',
@@ -33,25 +36,6 @@ const emit = defineEmits<{
     (e: 'toggle'): void;
 }>();
 
-const userInitials = computed(() =>
-    props.userName
-        .split(/\s+/)
-        .filter(Boolean)
-        .slice(0, 2)
-        .map((word) => word.charAt(0))
-        .join('')
-        .toUpperCase(),
-);
-
-const roleLabel = computed(
-    () =>
-        ({
-            super_admin: 'Super Admin',
-            admin: 'Admin',
-            display: 'Display',
-            user: 'Pengguna',
-        })[props.userRole] ?? props.userRole,
-);
 const toggleLabel = computed(() =>
     props.isOpen ? 'Ciutkan sidebar' : 'Buka sidebar',
 );
@@ -136,7 +120,7 @@ const toggleLabel = computed(() =>
             </template>
         </nav>
 
-        <footer class="sidebar__footer">
+        <footer v-if="showAccount" class="sidebar__footer">
             <h2 v-if="menuGroups" class="sidebar__group-label">Akun</h2>
             <Link
                 :href="editProfile()"
@@ -149,10 +133,12 @@ const toggleLabel = computed(() =>
                 :aria-label="`Buka profil ${userName}`"
                 :aria-current="isProfilePage ? 'page' : undefined"
             >
-                <span class="user-card__avatar">{{ userInitials }}</span>
+                <span class="user-card__avatar">{{
+                    accountInitials(userName)
+                }}</span>
                 <span v-if="isOpen" class="user-card__identity">
                     <strong>{{ userName }}</strong>
-                    <small>{{ roleLabel }}</small>
+                    <small>{{ accountRoleLabel(userRole) }}</small>
                 </span>
             </Link>
             <slot name="sidebar-footer" />

@@ -75,20 +75,23 @@ const search = ref(props.filters?.search ?? '');
 useBookingPageUpdates(['bookings', 'stats']);
 const statusFilter = ref(props.filters?.status ?? '');
 const roomFilter = ref(props.filters?.room ?? '');
-const { applyFilters, resetFilters, goToPage } = useAdminFilters(index.url(), {
-    debouncedSources: [search],
-    instantSources: [statusFilter, roomFilter],
-    query: () => ({
-        search: search.value,
-        status: statusFilter.value,
-        room: roomFilter.value,
-    }),
-    reset: () => {
-        search.value = '';
-        statusFilter.value = '';
-        roomFilter.value = '';
+const { applyFilters, resetFilters, goToPage, loading } = useAdminFilters(
+    index.url(),
+    {
+        debouncedSources: [search],
+        instantSources: [statusFilter, roomFilter],
+        query: () => ({
+            search: search.value,
+            status: statusFilter.value,
+            room: roomFilter.value,
+        }),
+        reset: () => {
+            search.value = '';
+            statusFilter.value = '';
+            roomFilter.value = '';
+        },
     },
-});
+);
 
 const showAddBookingModal = computed(() => isModalOpen('add'));
 const { openModal, closeModal, isModalOpen } = useModalManager<
@@ -688,6 +691,10 @@ function confirmFinish() {
             label="Halaman peminjaman"
             :current-page="bookings.current_page"
             :last-page="bookings.last_page"
+            :total="bookings.total"
+            :from="bookings.from"
+            :to="bookings.to"
+            :loading="loading"
             @navigate="goToPage"
         />
         <ConfirmModal

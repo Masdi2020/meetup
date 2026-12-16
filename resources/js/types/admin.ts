@@ -59,6 +59,9 @@ export interface AdminBooking {
 }
 
 export interface Pagination<T> {
+    total?: number;
+    from?: number | null;
+    to?: number | null;
     data: T[];
     current_page: number;
     last_page: number;

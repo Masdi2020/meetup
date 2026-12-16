@@ -23,15 +23,18 @@ const props = defineProps<{
 
 const search = ref(props.filters.search);
 const roleFilter = ref(props.filters.role);
-const { applyFilters, resetFilters, goToPage } = useAdminFilters(index.url(), {
-    debouncedSources: [search],
-    instantSources: [roleFilter],
-    query: () => ({ search: search.value, role: roleFilter.value }),
-    reset: () => {
-        search.value = '';
-        roleFilter.value = '';
+const { applyFilters, resetFilters, goToPage, loading } = useAdminFilters(
+    index.url(),
+    {
+        debouncedSources: [search],
+        instantSources: [roleFilter],
+        query: () => ({ search: search.value, role: roleFilter.value }),
+        reset: () => {
+            search.value = '';
+            roleFilter.value = '';
+        },
     },
-});
+);
 
 const selectedAudit = ref<Audit | null>(null);
 const { openModal, closeModal, isModalOpen } = useModalManager<'detail'>();
@@ -252,6 +255,10 @@ function formatValue(value: unknown) {
                 label="Halaman audit"
                 :current-page="audits.current_page"
                 :last-page="audits.last_page"
+                :total="audits.total"
+                :from="audits.from"
+                :to="audits.to"
+                :loading="loading"
                 @navigate="goToPage"
             />
         </div>

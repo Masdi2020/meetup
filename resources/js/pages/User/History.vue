@@ -47,7 +47,7 @@ const props = defineProps<{
     filters: { status: BookingHistoryStatus | '' };
 }>();
 const filterStatus = ref(props.filters.status);
-const { goToPage } = useAdminFilters(historyIndex.url(), {
+const { goToPage, loading } = useAdminFilters(historyIndex.url(), {
     instantSources: [filterStatus],
     query: () => ({ status: filterStatus.value }),
     reset: () => {
@@ -333,6 +333,10 @@ const page = usePage<{ auth: Auth }>();
                 label="Halaman riwayat peminjaman"
                 :current-page="histories.current_page"
                 :last-page="histories.last_page"
+                :total="histories.total"
+                :from="histories.from"
+                :to="histories.to"
+                :loading="loading"
                 @navigate="goToPage"
             />
         </div>
