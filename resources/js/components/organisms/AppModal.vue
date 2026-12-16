@@ -30,13 +30,13 @@ function cancel() {
     <Teleport to="body">
         <dialog
             ref="dialog"
-            class="fixed inset-y-0 right-0 m-0 h-dvh max-h-none w-auto max-w-none items-center justify-center bg-transparent p-4 transition-[left] duration-200 backdrop:bg-slate-950/40 open:flex"
+            class="modal-frame fixed inset-y-0 right-0 m-0 h-dvh max-h-none w-auto max-w-none items-center justify-center bg-transparent p-4 transition-[left] duration-200 backdrop:bg-slate-950/40 open:flex"
             :style="{ left: sidebarOffset }"
             :aria-label="title"
             @cancel.prevent="cancel"
         >
             <section
-                class="ui-card-body flex max-h-[calc(100dvh-2rem)] w-full min-w-0 flex-col rounded-xl bg-white shadow-xl"
+                class="mobile-sheet ui-card-body flex max-h-[calc(100dvh-2rem)] w-full min-w-0 flex-col rounded-xl bg-white shadow-xl"
                 :class="{
                     'max-w-md': maxWidth === 'md',
                     'max-w-lg': maxWidth === 'lg',

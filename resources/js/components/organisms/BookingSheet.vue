@@ -87,14 +87,4 @@ function open() {
         border-radius: var(--ui-card-radius);
     }
 }
-@media (prefers-reduced-motion: no-preference) {
-    .booking-sheet[open] {
-        animation: sheet-in 200ms ease-out;
-    }
-    @keyframes sheet-in {
-        from {
-            transform: translateY(100%);
-        }
-    }
-}
 </style>

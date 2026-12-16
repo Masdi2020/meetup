@@ -286,6 +286,40 @@ textarea::placeholder {
         font-size: 16px;
     }
 }
+@media (max-width: 768px) {
+    .modal-frame {
+        align-items: flex-end;
+        padding: 0;
+        overflow: clip;
+    }
+    .modal-frame > .mobile-sheet,
+    .detail-modal.mobile-sheet:is(dialog, section) {
+        max-width: none;
+        max-height: calc(100dvh - env(safe-area-inset-top) - 12px);
+        border-radius: 20px 20px 0 0;
+        padding-bottom: max(
+            var(--ui-card-padding),
+            env(safe-area-inset-bottom)
+        );
+        overscroll-behavior: contain;
+    }
+}
+@media (prefers-reduced-motion: no-preference) {
+    .booking-sheet[open] {
+        animation: sheet-in 200ms ease-out;
+    }
+    @media (max-width: 768px) {
+        .mobile-sheet {
+            animation: sheet-in 200ms ease-out;
+        }
+    }
+    @keyframes sheet-in {
+        from {
+            transform: translateY(100%);
+        }
+    }
+}
+
 @media (prefers-reduced-motion: reduce) {
     *,
     *::before,

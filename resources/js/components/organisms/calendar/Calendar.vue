@@ -221,7 +221,7 @@ const formattedSelectedDate = computed(() => {
         <Teleport to="body">
             <dialog
                 ref="dayDialog"
-                class="detail-modal day-dialog"
+                class="detail-modal day-dialog mobile-sheet"
                 aria-labelledby="day-bookings-title"
                 @click.self="dayDialog?.close()"
             >
@@ -284,7 +284,7 @@ const formattedSelectedDate = computed(() => {
                 @click.self="closeDetails"
             >
                 <section
-                    class="detail-modal"
+                    class="detail-modal mobile-sheet"
                     role="dialog"
                     aria-modal="true"
                     aria-labelledby="booking-detail-title"
@@ -506,6 +506,17 @@ details.calendar-legends[open] {
     }
 }
 @media (max-width: 768px) {
+    .detail-overlay {
+        align-items: end;
+        padding: 0;
+    }
+    .day-dialog {
+        margin: auto 0 0;
+    }
+    .detail-modal {
+        width: 100%;
+        padding: var(--ui-card-padding);
+    }
     .calendar :deep(.number .today-label) {
         display: none;
     }
