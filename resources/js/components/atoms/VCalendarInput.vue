@@ -25,6 +25,9 @@ export type VCalendarTimeRules = {
 
 const props = withDefaults(
     defineProps<{
+        id?: string;
+        ariaLabel?: string;
+        ariaDescribedby?: string;
         mode?: 'date' | 'time';
         appearance?: 'default' | 'admin';
         placeholder?: string;
@@ -132,6 +135,8 @@ const fallbackPlaceholder = computed(() =>
             },
         ]"
         :disabled="disabled"
+        :aria-label="ariaLabel"
+        :aria-describedby="ariaDescribedby"
         :aria-invalid="invalid"
     >
         <DatePicker
@@ -175,6 +180,10 @@ const fallbackPlaceholder = computed(() =>
                 ]"
             >
                 <input
+                    :id="id"
+                    :aria-label="ariaLabel"
+                    :aria-describedby="ariaDescribedby"
+                    :aria-invalid="invalid"
                     :value="inputValue"
                     class="calendar-input__control"
                     type="text"
@@ -201,7 +210,7 @@ const fallbackPlaceholder = computed(() =>
     min-width: 0;
     align-items: center;
     overflow: hidden;
-    border: 1px solid var(--ui-border);
+    border: 1px solid var(--ui-control-border);
     background: #fff;
     transition:
         border-color 0.2s,
@@ -247,13 +256,13 @@ const fallbackPlaceholder = computed(() =>
 }
 
 .calendar-input--default .calendar-input__control {
-    min-height: 42px;
+    min-height: var(--ui-control-height);
     padding: 0 44px 0 14px;
     font-size: 14px;
 }
 
 .calendar-input--admin .calendar-input__control {
-    min-height: 42px;
+    min-height: var(--ui-control-height);
     padding: 8px 42px 8px 16px;
     font-size: 14px;
 }

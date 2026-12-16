@@ -218,7 +218,7 @@ function deleteUser() {
                     aria-label="Filter peran pengguna"
                     class="rounded-lg border px-4 py-2"
                 >
-                    <option value="">Semua Role</option>
+                    <option value="">Semua peran</option>
 
                     <option
                         v-for="role in roles"
@@ -231,7 +231,14 @@ function deleteUser() {
             </template>
         </AdminSearchPanel>
 
-        <div class="ui-card overflow-x-auto">
+        <p v-if="!users.length" class="ui-card empty-state" role="status">
+            {{
+                search || roleFilter
+                    ? 'Tidak ada pengguna yang cocok. Ubah pencarian atau filter peran.'
+                    : 'Belum ada pengguna.'
+            }}
+        </p>
+        <div v-else class="ui-card overflow-x-auto">
             <table class="w-full min-w-[720px]">
                 <thead class="bg-gray-100">
                     <tr class="text-left text-sm">
@@ -279,7 +286,7 @@ function deleteUser() {
                                         ? 'bg-indigo-100 text-indigo-700'
                                         : user.role === 'display'
                                           ? 'bg-amber-100 text-amber-700'
-                                          : 'bg-green-100 text-green-700'
+                                          : 'bg-green-100 text-green-800'
                                 "
                                 class="rounded-full px-3 py-1 text-xs font-semibold uppercase"
                             >
@@ -344,7 +351,7 @@ function deleteUser() {
                             selectedUser.role === 'admin' ||
                             selectedUser.role === 'super_admin'
                                 ? 'bg-indigo-100 text-indigo-700'
-                                : 'bg-green-100 text-green-700'
+                                : 'bg-green-100 text-green-800'
                         "
                         class="mt-1 inline-flex rounded-full px-3 py-1 text-xs font-semibold uppercase"
                     >

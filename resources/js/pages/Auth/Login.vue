@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useForm, usePage } from '@inertiajs/vue3';
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import { AppButton, AppInput } from '@/components/atoms';
 import { FormField, PasswordField, SurfaceCard } from '@/components/molecules';
 import { csrfToken } from '@/routes';
@@ -11,12 +11,31 @@ const form = useForm({ username: '', password: '' });
 const showUsernameWarning = ref(false);
 const showPasswordWarning = ref(false);
 
+const usernameError = computed(
+    () =>
+        form.errors.username ||
+        (showUsernameWarning.value && !form.username.trim()
+            ? 'Masukkan username Anda.'
+            : ''),
+);
+const passwordError = computed(
+    () =>
+        form.errors.password ||
+        (showPasswordWarning.value && !form.password.trim()
+            ? 'Masukkan password Anda.'
+            : ''),
+);
+
 const submit = async () => {
     form.clearErrors();
     showUsernameWarning.value = form.username.trim() === '';
     showPasswordWarning.value = form.password.trim() === '';
 
     if (showUsernameWarning.value || showPasswordWarning.value) {
+        document
+            .getElementById(showUsernameWarning.value ? 'username' : 'password')
+            ?.focus();
+
         return;
     }
 
@@ -31,7 +50,13 @@ const submit = async () => {
         return;
     }
 
-    form.post(store.url());
+    form.post(store.url(), {
+        onError: (errors) => {
+            document
+                .getElementById(errors.username ? 'username' : 'password')
+                ?.focus();
+        },
+    });
 };
 
 function removeUsernameWhitespace(event: Event) {
@@ -41,29 +66,30 @@ function removeUsernameWhitespace(event: Event) {
 </script>
 
 <template>
-    <div class="login-page">
+    <main class="login-page">
         <SurfaceCard class="login-card">
             <div class="login-brand">
                 <img src="/favicon.svg" alt="" width="40" height="40" />
                 <span>{{ page.props.name }}</span>
             </div>
-            <h1 class="title">Selamat datang kembali</h1>
+            <h1 class="title">Masuk ke akun Anda</h1>
             <p class="login-description">
-                Masuk untuk melihat jadwal dan meminjam ruangan.
+                Lihat jadwal dan ajukan peminjaman ruangan.
             </p>
 
-            <form @submit.prevent="submit">
+            <form novalidate @submit.prevent="submit">
                 <FormField
                     label="Username"
                     for-id="username"
-                    :error="
-                        form.errors.username ||
-                        (showUsernameWarning ? 'Username wajib diisi' : '')
-                    "
+                    :error="usernameError"
                     required
                 >
                     <AppInput
                         id="username"
+                        :aria-invalid="!!usernameError"
+                        :aria-describedby="
+                            usernameError ? 'username-error' : undefined
+                        "
                         v-model="form.username"
                         type="text"
                         placeholder="Masukkan username"
@@ -82,10 +108,7 @@ function removeUsernameWhitespace(event: Event) {
                     v-model="form.password"
                     autocomplete="current-password"
                     label="Password"
-                    :error="
-                        form.errors.password ||
-                        (showPasswordWarning ? 'Password wajib diisi' : '')
-                    "
+                    :error="passwordError"
                     placeholder="Masukkan password"
                     required
                 />
@@ -94,11 +117,9 @@ function removeUsernameWhitespace(event: Event) {
                     {{ form.processing ? 'Sedang masuk…' : 'Masuk' }}
                 </AppButton>
             </form>
-            <p class="login-help">
-                Butuh bantuan akun? Hubungi administrator Anda.
-            </p>
+            <p class="login-help">Jika Anda tidak bisa masuk, hubungi admin.</p>
         </SurfaceCard>
-    </div>
+    </main>
 </template>
 
 <style scoped>
@@ -112,11 +133,7 @@ function removeUsernameWhitespace(event: Event) {
     min-height: 100vh;
     min-height: 100dvh;
     padding: var(--ui-page-padding);
-    background: radial-gradient(
-        ellipse at top,
-        #dbeafe,
-        var(--ui-background) 65%
-    );
+    background: var(--ui-background);
 }
 .login-card {
     width: 100%;
@@ -125,27 +142,24 @@ function removeUsernameWhitespace(event: Event) {
 }
 .login-brand {
     display: flex;
-    flex-direction: column;
+    justify-content: flex-start;
     align-items: center;
     gap: var(--ui-label-gap);
-    margin-bottom: var(--ui-field-gap);
+    margin-bottom: var(--ui-gap);
     color: var(--ui-heading);
     font-size: 18px;
-    font-weight: 700;
-    text-align: center;
+    font-weight: 600;
     overflow-wrap: anywhere;
 }
 .title {
-    text-align: center;
     margin-bottom: var(--ui-copy-gap);
-    color: #1d3557;
+    color: var(--ui-heading);
     font-size: 26px;
-    font-weight: 700;
+    font-weight: 600;
     line-height: 1.25;
     letter-spacing: -0.025em;
 }
 .login-description {
-    text-align: center;
     margin-bottom: var(--ui-field-gap);
     color: var(--ui-muted);
 }
@@ -155,6 +169,5 @@ function removeUsernameWhitespace(event: Event) {
     border-top: 1px solid var(--ui-border);
     color: var(--ui-muted);
     font-size: 13px;
-    text-align: center;
 }
 </style>

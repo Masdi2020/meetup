@@ -162,7 +162,14 @@ function deleteFacility() {
         />
 
         <!-- Table -->
-        <div class="ui-card overflow-x-auto">
+        <p v-if="!facilities.length" class="ui-card empty-state" role="status">
+            {{
+                search
+                    ? 'Fasilitas tidak ditemukan. Coba nama lain.'
+                    : 'Belum ada fasilitas. Gunakan tombol tambah untuk mencatat fasilitas pertama.'
+            }}
+        </p>
+        <div v-else class="ui-card overflow-x-auto">
             <table class="w-full min-w-[600px]">
                 <thead class="bg-gray-100">
                     <tr class="text-left text-sm font-semibold">
@@ -205,12 +212,6 @@ function deleteFacility() {
                                     @click="openDeleteModal(facility)"
                                 />
                             </div>
-                        </td>
-                    </tr>
-
-                    <tr v-if="facilities.length === 0">
-                        <td colspan="3" class="py-10 text-center text-gray-500">
-                            Tidak ada fasilitas yang ditemukan.
                         </td>
                     </tr>
                 </tbody>

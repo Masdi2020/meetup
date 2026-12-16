@@ -71,9 +71,9 @@ const mobileNavigation = computed(() =>
 const hasBottomNavigation = computed(() => Boolean(mobileNavigation.value));
 
 watch(
-    [isOpen, hasBottomNavigation],
-    ([open, hasNavbar], [wasOpen, hadNavbar]) => {
-        if (!hasNavbar || !hadNavbar || open === wasOpen) {
+    [isOpen, isMobile],
+    ([open, mobile], [wasOpen, wasMobile]) => {
+        if (!mobile || !wasMobile || open === wasOpen) {
             return;
         }
 
@@ -119,12 +119,9 @@ const isDrawerActive = computed(
     <div
         class="layout"
         :class="{ 'layout--bottom-navigation': hasBottomNavigation }"
-        @keydown.esc="hasBottomNavigation && (isOpen = false)"
+        @keydown.esc="isMobile && (isOpen = false)"
     >
-        <a
-            class="skip-link"
-            href="#main-content"
-            :inert="hasBottomNavigation && isOpen"
+        <a class="skip-link" href="#main-content" :inert="isMobile && isOpen"
             >Lewati ke konten utama</a
         >
         <header class="mobile-header">
@@ -133,7 +130,10 @@ const isDrawerActive = computed(
         </header>
         <button
             v-if="isMobile && !isOpen && !hasBottomNavigation"
+            ref="menuButton"
             class="mobile-menu-button"
+            aria-controls="app-navigation"
+            :aria-expanded="isOpen"
             type="button"
             aria-label="Buka menu navigasi"
             @click="isOpen = true"
@@ -144,15 +144,15 @@ const isDrawerActive = computed(
             v-if="isMobile && isOpen"
             class="sidebar-backdrop"
             type="button"
-            :tabindex="hasBottomNavigation ? -1 : undefined"
+            tabindex="-1"
             aria-label="Tutup menu navigasi"
             @click="isOpen = false"
         />
         <Sidebar
             id="app-navigation"
             class="navigation-drawer"
-            :inert="hasBottomNavigation && !isOpen"
-            :tabindex="hasBottomNavigation ? -1 : undefined"
+            :inert="isMobile && !isOpen"
+            :tabindex="isMobile ? -1 : undefined"
             :is-open="isOpen"
             :menus="navigation.items"
             :menu-groups="mobileNavigation?.groups"
@@ -207,7 +207,7 @@ const isDrawerActive = computed(
             id="main-content"
             class="content"
             :class="{ collapsed: !isOpen }"
-            :inert="hasBottomNavigation && isOpen"
+            :inert="isMobile && isOpen"
             tabindex="-1"
         >
             <div class="content-inner"><slot /></div>
@@ -226,7 +226,6 @@ const isDrawerActive = computed(
     min-width: 0;
     background: var(--ui-background);
     padding: var(--ui-page-padding);
-    transition: margin-left 0.2s cubic-bezier(0.4, 0, 0.2, 1);
 }
 .content-inner {
     width: 100%;
@@ -290,6 +289,7 @@ const isDrawerActive = computed(
     .content,
     .content.collapsed {
         margin-left: 0;
+        min-height: calc(100dvh - 64px);
         padding-top: 16px;
     }
     .layout--bottom-navigation .content {
@@ -309,10 +309,10 @@ const isDrawerActive = computed(
     }
     .mobile-header {
         display: flex;
-        min-height: 72px;
+        min-height: 64px;
         align-items: center;
-        gap: 10px;
-        padding: 14px 16px 14px 76px;
+        gap: 12px;
+        padding: 12px 16px 12px 76px;
         border-bottom: 1px solid var(--ui-border);
         background: var(--ui-surface);
         color: var(--ui-heading);
@@ -320,7 +320,7 @@ const isDrawerActive = computed(
     }
     .mobile-menu-button {
         position: absolute;
-        top: 14px;
+        top: 10px;
         left: 16px;
         z-index: 900;
         display: grid;
@@ -329,10 +329,9 @@ const isDrawerActive = computed(
         place-items: center;
         border: 0;
         border-radius: 10px;
-        background: linear-gradient(145deg, #2563eb, #173b7a);
+        background: var(--ui-primary);
         color: white;
         font-size: 22px;
-        box-shadow: 0 4px 14px rgb(15 23 42 / 20%);
     }
     .sidebar-backdrop {
         position: fixed;
@@ -340,12 +339,6 @@ const isDrawerActive = computed(
         z-index: 999;
         border: 0;
         background: rgb(15 23 42 / 48%);
-    }
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .content {
-        transition: none;
     }
 }
 </style>

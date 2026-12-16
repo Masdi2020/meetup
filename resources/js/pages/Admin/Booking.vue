@@ -294,10 +294,11 @@ function confirmFinish() {
 <template>
     <div class="app-page">
         <PageHeader
+            class="booking-header"
             title="Peminjaman"
             description="Kelola seluruh peminjaman ruangan."
         >
-            <div class="flex flex-wrap gap-3">
+            <div class="flex shrink-0 gap-3">
                 <AppButton
                     type="button"
                     variant="outline"
@@ -308,6 +309,8 @@ function confirmFinish() {
                 </AppButton>
                 <AddButton
                     label="Peminjaman"
+                    :show-verb="false"
+                    aria-haspopup="dialog"
                     size="sm"
                     @click="openModal('add')"
                 />
@@ -521,7 +524,7 @@ function confirmFinish() {
 
         <AdminSearchPanel
             v-model="search"
-            placeholder="Cari booking..."
+            placeholder="Cari peminjaman…"
             :filter-columns="2"
             :filters-active="Boolean(statusFilter || roomFilter)"
             @search="applyFilters"
@@ -562,7 +565,18 @@ function confirmFinish() {
 
         <!-- Table -->
 
-        <div class="booking-list ui-card overflow-x-auto">
+        <p
+            v-if="!bookings.data.length"
+            class="ui-card empty-state"
+            role="status"
+        >
+            {{
+                search || statusFilter || roomFilter
+                    ? 'Tidak ada peminjaman yang cocok. Ubah pencarian atau filter.'
+                    : 'Belum ada pengajuan peminjaman.'
+            }}
+        </p>
+        <div v-else class="booking-list ui-card overflow-x-auto">
             <table class="w-full min-w-[1050px]">
                 <thead class="bg-gray-100">
                     <tr class="text-left text-sm">
@@ -664,14 +678,6 @@ function confirmFinish() {
                             </div>
                         </td>
                     </tr>
-                    <tr v-if="!bookings.data.length">
-                        <td
-                            colspan="7"
-                            class="p-5 text-center text-sm text-slate-500"
-                        >
-                            Tidak ada peminjaman ditemukan.
-                        </td>
-                    </tr>
                 </tbody>
             </table>
         </div>
@@ -705,6 +711,13 @@ function confirmFinish() {
 </template>
 
 <style scoped>
+@media (width > 768px) {
+    .booking-header {
+        flex-wrap: nowrap;
+        align-items: flex-start;
+    }
+}
+
 .card-detail,
 .booking-summary {
     display: none;

@@ -136,7 +136,7 @@ function formatValue(value: unknown) {
                     aria-label="Filter peran pengguna"
                     class="rounded-lg border px-4 py-2"
                 >
-                    <option value="">Semua Role</option>
+                    <option value="">Semua peran</option>
 
                     <option value="super_admin">Super Admin</option>
                     <option value="admin">Admin</option>
@@ -155,7 +155,14 @@ function formatValue(value: unknown) {
 
         <!-- Table -->
         <div class="ui-card">
-            <div class="overflow-x-auto">
+            <p v-if="!audits.data.length" class="empty-state" role="status">
+                {{
+                    search || roleFilter
+                        ? 'Tidak ada aktivitas yang cocok. Ubah pencarian atau filter peran.'
+                        : 'Belum ada aktivitas yang tercatat.'
+                }}
+            </p>
+            <div v-else class="overflow-x-auto">
                 <table class="w-full min-w-[900px]">
                     <thead class="bg-gray-100">
                         <tr class="text-left text-sm">
@@ -234,15 +241,6 @@ function formatValue(value: unknown) {
                                         @click="showAuditDetail(audit)"
                                     />
                                 </div>
-                            </td>
-                        </tr>
-
-                        <tr v-if="props.audits.data.length === 0">
-                            <td
-                                colspan="5"
-                                class="px-5 py-10 text-center text-gray-500"
-                            >
-                                Tidak ada aktivitas ditemukan.
                             </td>
                         </tr>
                     </tbody>

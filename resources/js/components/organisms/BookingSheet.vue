@@ -17,7 +17,14 @@ function open() {
 
 <template>
     <div class="contents">
-        <AddButton label="Peminjaman" size="sm" @click="open" />
+        <AddButton
+            label="Peminjaman"
+            :show-verb="false"
+            size="sm"
+            aria-label="Ajukan Peminjaman"
+            aria-haspopup="dialog"
+            @click="open"
+        />
         <Teleport to="body">
             <dialog
                 ref="dialog"
@@ -71,6 +78,14 @@ function open() {
 }
 .booking-sheet::backdrop {
     background: rgb(15 23 42 / 45%);
+}
+@media (width > 768px) {
+    .booking-sheet {
+        inset: 0;
+        margin: auto;
+        max-width: var(--ui-form-width);
+        border-radius: var(--ui-card-radius);
+    }
 }
 @media (prefers-reduced-motion: no-preference) {
     .booking-sheet[open] {

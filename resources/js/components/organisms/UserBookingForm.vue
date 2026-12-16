@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useForm } from '@inertiajs/vue3';
 import { Check } from '@lucide/vue';
-import { computed, onMounted, ref, toRef, watch } from 'vue';
+import { computed, nextTick, onMounted, ref, toRef, watch } from 'vue';
 import { VCalendarInput } from '@/components/atoms';
 import {
     BannerUploadField,
@@ -79,6 +79,17 @@ const {
     endTime: toRef(form, 'end_time'),
 });
 
+const bookingForm = ref<HTMLFormElement | null>(null);
+
+async function focusInvalidField() {
+    await nextTick();
+    bookingForm.value
+        ?.querySelector<HTMLElement>(
+            'input[aria-invalid="true"]:enabled, fieldset[aria-invalid="true"] select:enabled, textarea[aria-invalid="true"]',
+        )
+        ?.focus();
+}
+
 const submitBooking = () => {
     submitted.value = true;
     form.clearErrors();
@@ -92,12 +103,15 @@ const submitBooking = () => {
         hasWarning('participants') ||
         isInvalidTimeRange.value
     ) {
+        void focusInvalidField();
+
         return;
     }
 
     form.post(store.url(), {
         forceFormData: true,
         preserveScroll: sheet,
+        onError: focusInvalidField,
         onSuccess: () => {
             if (sheet) {
                 emit('success');
@@ -182,8 +196,13 @@ watch(hasDisplay, (roomHasDisplay) => {
     >
         <PageHeader v-if="!sheet" title="Formulir Peminjaman" />
 
-        <div class="page-card">
+        <p v-if="!rooms.length" role="status" class="ui-card empty-state">
+            Belum ada ruangan yang bisa dipinjam. Coba lagi nanti atau hubungi
+            admin.
+        </p>
+        <div v-else class="page-card">
             <form
+                ref="bookingForm"
                 class="booking-card ui-card ui-card-body"
                 novalidate
                 @submit.prevent="submitBooking"
@@ -215,7 +234,7 @@ watch(hasDisplay, (roomHasDisplay) => {
                                 <span>
                                     <span class="block">{{ room.name }}</span>
                                     <span
-                                        class="block text-xs font-normal text-slate-500"
+                                        class="block text-xs font-normal text-slate-600"
                                     >
                                         {{ room.capacity }} orang ·
                                         {{ room.location }}
@@ -248,34 +267,56 @@ watch(hasDisplay, (roomHasDisplay) => {
                         class="form-group"
                         :class="{ warning: hasWarning('date') }"
                     >
-                        <label> Tanggal <span class="required">*</span> </label>
+                        <label for="booking-date"
+                            >Tanggal <span class="required">*</span>
+                        </label>
                         <VCalendarInput
+                            id="booking-date"
+                            :aria-describedby="
+                                hasWarning('date') ? 'date-error' : undefined
+                            "
                             v-model="form.date"
                             mode="date"
                             :min-date="today"
                             :invalid="hasWarning('date')"
                         />
                         <p
-                            v-if="form.date && form.date < today"
+                            v-if="hasWarning('date')"
+                            id="date-error"
                             class="warning-text"
                         >
-                            Tanggal tidak boleh kurang dari hari ini.
-                        </p>
-                        <p v-else-if="hasWarning('date')" class="warning-text">
-                            Tanggal wajib diisi.
+                            {{
+                                form.errors.date ||
+                                (form.date
+                                    ? 'Tanggal tidak boleh sebelum hari ini.'
+                                    : 'Tanggal wajib diisi.')
+                            }}
                         </p>
                     </div>
 
+                    <p
+                        v-if="!form.room_id || !form.date"
+                        class="availability-message"
+                    >
+                        Pilih ruangan dan tanggal untuk melihat jam yang
+                        tersedia.
+                    </p>
                     <div class="booking-time-row">
                         <div
                             class="form-group"
                             :class="{ warning: hasWarning('start_time') }"
                         >
-                            <label>
-                                Dari Jam <span class="required">*</span>
-                            </label>
+                            <span class="time-label"
+                                >Jam mulai <span class="required">*</span></span
+                            >
                             <VCalendarInput
                                 v-model="form.start_time"
+                                aria-label="Jam mulai"
+                                :aria-describedby="
+                                    hasWarning('start_time')
+                                        ? 'start_time-error'
+                                        : undefined
+                                "
                                 mode="time"
                                 :rules="startRules"
                                 :disabled="
@@ -289,12 +330,14 @@ watch(hasDisplay, (roomHasDisplay) => {
                             />
                             <p
                                 v-if="form.errors.start_time"
+                                id="start_time-error"
                                 class="warning-text"
                             >
                                 {{ form.errors.start_time }}
                             </p>
                             <p
                                 v-else-if="hasWarning('start_time')"
+                                id="start_time-error"
                                 class="warning-text"
                             >
                                 Waktu mulai wajib dipilih.
@@ -305,11 +348,18 @@ watch(hasDisplay, (roomHasDisplay) => {
                             class="form-group"
                             :class="{ warning: hasWarning('end_time') }"
                         >
-                            <label>
-                                Sampai Jam <span class="required">*</span>
-                            </label>
+                            <span class="time-label"
+                                >Jam selesai
+                                <span class="required">*</span></span
+                            >
                             <VCalendarInput
                                 v-model="form.end_time"
+                                aria-label="Jam selesai"
+                                :aria-describedby="
+                                    hasWarning('end_time')
+                                        ? 'end_time-error'
+                                        : undefined
+                                "
                                 mode="time"
                                 :rules="endRules"
                                 :disabled="
@@ -321,16 +371,27 @@ watch(hasDisplay, (roomHasDisplay) => {
                                 :invalid="hasWarning('end_time')"
                             />
 
-                            <p v-if="isInvalidTimeRange" class="warning-text">
+                            <p
+                                v-if="
+                                    isInvalidTimeRange && !form.errors.end_time
+                                "
+                                id="end_time-error"
+                                class="warning-text"
+                            >
                                 Waktu selesai harus lebih besar dari waktu mulai
                             </p>
 
-                            <p v-if="form.errors.end_time" class="warning-text">
+                            <p
+                                v-else-if="form.errors.end_time"
+                                id="end_time-error"
+                                class="warning-text"
+                            >
                                 {{ form.errors.end_time }}
                             </p>
 
                             <p
                                 v-else-if="hasWarning('end_time')"
+                                id="end_time-error"
                                 class="warning-text"
                             >
                                 Waktu selesai wajib dipilih.
@@ -340,11 +401,16 @@ watch(hasDisplay, (roomHasDisplay) => {
 
                     <p
                         v-if="isLoadingAvailability"
+                        role="status"
                         class="availability-message"
                     >
                         Memuat jam yang tersedia...
                     </p>
-                    <p v-else-if="availabilityError" class="warning-text">
+                    <p
+                        v-else-if="availabilityError"
+                        role="alert"
+                        class="warning-text"
+                    >
                         {{ availabilityError }} Muat ulang halaman untuk mencoba
                         lagi.
                     </p>
@@ -364,20 +430,33 @@ watch(hasDisplay, (roomHasDisplay) => {
                         "
                         class="availability-message"
                     >
-                        Jam yang sudah terbooking otomatis disembunyikan dari
-                        pilihan.
+                        Hanya jam yang masih tersedia yang ditampilkan.
                     </p>
 
                     <div
                         class="form-group"
                         :class="{ warning: hasWarning('title') }"
                     >
-                        <label>
+                        <label for="booking-title">
                             Judul Rapat <span class="required">*</span>
                         </label>
-                        <input type="text" v-model="form.title" />
-                        <p v-if="hasWarning('title')" class="warning-text">
-                            Judul rapat wajib diisi.
+                        <input
+                            type="text"
+                            id="booking-title"
+                            :aria-invalid="hasWarning('title')"
+                            :aria-describedby="
+                                hasWarning('title') ? 'title-error' : undefined
+                            "
+                            v-model="form.title"
+                        />
+                        <p
+                            v-if="hasWarning('title')"
+                            id="title-error"
+                            class="warning-text"
+                        >
+                            {{
+                                form.errors.title || 'Judul rapat wajib diisi.'
+                            }}
                         </p>
                     </div>
 
@@ -385,29 +464,54 @@ watch(hasDisplay, (roomHasDisplay) => {
                         class="form-group"
                         :class="{ warning: hasWarning('participants') }"
                     >
-                        <label>
+                        <label for="booking-participants">
                             Jumlah Orang <span class="required">*</span>
                         </label>
                         <input
                             type="number"
                             min="1"
+                            id="booking-participants"
+                            :aria-invalid="hasWarning('participants')"
+                            :aria-describedby="
+                                hasWarning('participants')
+                                    ? 'participants-error'
+                                    : undefined
+                            "
                             v-model.number="form.participants"
                         />
                         <p
                             v-if="hasWarning('participants')"
+                            id="participants-error"
                             class="warning-text"
                         >
-                            Jumlah orang wajib diisi dan minimal 1.
+                            {{
+                                form.errors.participants ||
+                                'Jumlah orang wajib diisi dan minimal 1.'
+                            }}
                         </p>
                     </div>
 
                     <div class="form-group">
-                        <label>Permintaan Khusus</label>
+                        <label for="booking-request">Permintaan khusus</label>
                         <textarea
+                            id="booking-request"
+                            :aria-invalid="!!form.errors.request"
+                            :aria-describedby="
+                                form.errors.request
+                                    ? 'request-error'
+                                    : undefined
+                            "
                             rows="3"
                             placeholder="contoh: penataan meja dan kursi"
                             v-model="form.request"
                         ></textarea>
+                        <p
+                            v-if="form.errors.request"
+                            id="request-error"
+                            class="warning-text"
+                        >
+                            {{ form.errors.request }}
+                        </p>
                     </div>
 
                     <BannerUploadField
@@ -421,11 +525,7 @@ watch(hasDisplay, (roomHasDisplay) => {
                 <div class="button-wrapper">
                     <button type="submit" :disabled="form.processing">
                         {{
-                            form.processing
-                                ? 'Menyimpan...'
-                                : sheet
-                                  ? 'Ajukan Peminjaman'
-                                  : 'Booking'
+                            form.processing ? 'Mengirim…' : 'Ajukan peminjaman'
                         }}
                     </button>
                 </div>
@@ -434,7 +534,7 @@ watch(hasDisplay, (roomHasDisplay) => {
 
         <AppModal
             v-if="showSuccessDialog"
-            title="Booking Berhasil Diajukan"
+            title="Peminjaman diajukan"
             max-width="md"
             @close="showSuccessDialog = false"
         >
@@ -442,10 +542,7 @@ watch(hasDisplay, (roomHasDisplay) => {
                 <div class="dialog-icon" aria-hidden="true">
                     <Check :size="36" :stroke-width="3" />
                 </div>
-                <p>
-                    Permintaan peminjaman ruangan telah berhasil dikirim dan
-                    sedang menunggu persetujuan admin.
-                </p>
+                <p>Pengajuan Anda menunggu persetujuan admin.</p>
             </div>
             <template #actions
                 ><button type="button" @click="showSuccessDialog = false">
@@ -457,6 +554,9 @@ watch(hasDisplay, (roomHasDisplay) => {
 </template>
 
 <style scoped>
+.booking-page:not(.booking-form--sheet) {
+    max-width: var(--ui-form-width);
+}
 .room-selector {
     min-width: 0;
     margin: 0 0 var(--ui-field-gap);
@@ -493,7 +593,8 @@ watch(hasDisplay, (roomHasDisplay) => {
     gap: var(--ui-field-gap);
 }
 
-.form-group label {
+.form-group label,
+.time-label {
     font-weight: 600;
     margin-bottom: var(--ui-label-gap);
     color: #2c2c2c;
@@ -504,8 +605,8 @@ select,
 textarea {
     width: 100%;
     min-height: var(--ui-control-height);
-    padding: 10px 12px;
-    border: 1px solid var(--ui-border);
+    padding: 8px 12px;
+    border: 1px solid var(--ui-control-border);
     border-radius: 8px;
     background: white;
     font-size: 14px;
@@ -516,17 +617,17 @@ textarea {
 .form-group.warning select,
 .room-selector.warning .room-option,
 .form-group.warning textarea {
-    border: 1px solid #dc3545;
+    border: 1px solid var(--ui-danger);
     background: #fff5f5;
 }
 
 .required {
-    color: #dc3545;
+    color: var(--ui-danger);
 }
 
 .warning-text {
     margin-top: var(--ui-copy-gap);
-    color: #dc3545;
+    color: var(--ui-danger);
     font-size: 13px;
 }
 
@@ -551,10 +652,10 @@ button {
     color: white;
     border: none;
     border-radius: var(--ui-radius);
-    padding: 10px 16px;
+    padding: 8px 16px;
     cursor: pointer;
     font-weight: bold;
-    transition: 0.2s;
+    transition: background-color 0.15s ease;
 }
 
 button:hover {
@@ -562,6 +663,9 @@ button:hover {
 }
 
 @media (max-width: 768px) {
+    .button-wrapper button {
+        width: 100%;
+    }
     input:not([type='radio']),
     textarea {
         font-size: 16px;
@@ -570,7 +674,7 @@ button:hover {
 
 .error {
     margin-top: var(--ui-copy-gap);
-    color: #dc3545;
+    color: var(--ui-danger);
     font-size: 13px;
 }
 
@@ -610,8 +714,5 @@ button:hover {
 .booking-form--sheet .button-wrapper {
     border-top: 1px solid var(--ui-border);
     padding: 12px 16px max(12px, env(safe-area-inset-bottom));
-}
-.booking-form--sheet .button-wrapper button {
-    width: 100%;
 }
 </style>

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useForm, usePage } from '@inertiajs/vue3';
-import { computed, ref } from 'vue';
+import { computed, nextTick, ref } from 'vue';
 import { PageHeader, PasswordField } from '@/components/molecules';
 import { update, password } from '@/routes/profile';
 import type { ProfilePageProps } from '@/types/auth';
@@ -30,11 +30,21 @@ const profileChanged = computed(() => {
     );
 });
 
+const profileCard = ref<HTMLElement | null>(null);
+
+async function focusInvalidField() {
+    await nextTick();
+    profileCard.value
+        ?.querySelector<HTMLInputElement>('input[aria-invalid="true"]')
+        ?.focus();
+}
+
 function saveProfile() {
     form.post(update.url(), {
         preserveState: true,
         preserveScroll: true,
         only: ['errors', 'flash'],
+        onError: focusInvalidField,
         onSuccess: () => {
             originalProfile.value = {
                 name: form.name,
@@ -54,6 +64,7 @@ function changePassword() {
         preserveState: true,
         preserveScroll: true,
         only: ['errors', 'flash'],
+        onError: focusInvalidField,
         onSuccess: () => {
             form.current_password = '';
             form.password = '';
@@ -70,15 +81,17 @@ function changePassword() {
             description="Kelola nama, username, dan password Anda."
         />
 
-        <div class="profile-card ui-card ui-card-body">
+        <div ref="profileCard" class="profile-card ui-card ui-card-body">
             <div class="tabs">
                 <button
+                    :aria-pressed="activeTab === 'profile'"
                     :class="{ active: activeTab === 'profile' }"
                     @click="activeTab = 'profile'"
                 >
                     Profil
                 </button>
                 <button
+                    :aria-pressed="activeTab === 'password'"
                     :class="{ active: activeTab === 'password' }"
                     @click="activeTab = 'password'"
                 >
@@ -92,16 +105,39 @@ function changePassword() {
                     @submit.prevent="saveProfile"
                 >
                     <div class="field">
-                        <label>Nama</label>
-                        <input v-model="form.name" type="text" required />
-                        <p v-if="form.errors.name" class="error">
+                        <label for="profile-name">Nama</label>
+                        <input
+                            id="profile-name"
+                            :aria-invalid="!!form.errors.name"
+                            :aria-describedby="
+                                form.errors.name
+                                    ? 'profile-name-error'
+                                    : undefined
+                            "
+                            v-model="form.name"
+                            type="text"
+                            required
+                        />
+                        <p
+                            v-if="form.errors.name"
+                            id="profile-name-error"
+                            role="alert"
+                            class="error"
+                        >
                             {{ form.errors.name }}
                         </p>
                     </div>
 
                     <div class="field">
-                        <label>Username</label>
+                        <label for="profile-username">Username</label>
                         <input
+                            id="profile-username"
+                            :aria-invalid="!!form.errors.username"
+                            :aria-describedby="
+                                form.errors.username
+                                    ? 'profile-username-error'
+                                    : undefined
+                            "
                             v-model="form.username"
                             type="text"
                             autocapitalize="none"
@@ -112,7 +148,12 @@ function changePassword() {
                             @input="removeUsernameWhitespace"
                             required
                         />
-                        <p v-if="form.errors.username" class="error">
+                        <p
+                            v-if="form.errors.username"
+                            id="profile-username-error"
+                            role="alert"
+                            class="error"
+                        >
                             {{ form.errors.username }}
                         </p>
                     </div>
@@ -156,7 +197,9 @@ function changePassword() {
                         required
                     />
 
-                    <button type="submit">Ubah Password</button>
+                    <button type="submit" :disabled="form.processing">
+                        Ubah Password
+                    </button>
                 </form>
             </div>
         </div>
@@ -182,15 +225,15 @@ function changePassword() {
 .tabs button {
     min-height: var(--ui-control-height);
     padding: 10px 16px;
-    border: 1px solid #d1d5db;
+    border: 1px solid var(--ui-control-border);
     background: white;
     border-radius: var(--ui-radius);
     cursor: pointer;
-    transition: all 0.2s ease;
+    transition: background-color 0.15s ease;
 }
 
 .tabs button.active {
-    background: #2563eb;
+    background: var(--ui-primary);
     color: white;
     border-color: transparent;
 }
@@ -211,14 +254,14 @@ function changePassword() {
 
 .field input {
     width: 100%;
-    border: 1px solid #d1d5db;
+    border: 1px solid var(--ui-control-border);
     border-radius: var(--ui-radius);
     min-height: var(--ui-control-height);
     padding: 10px 12px;
 }
 
 .error {
-    color: #dc2626;
+    color: var(--ui-danger);
     font-size: 13px;
 }
 
@@ -228,7 +271,7 @@ button[type='submit'] {
     padding: 10px 16px;
     border: none;
     border-radius: var(--ui-radius);
-    background: #2563eb;
+    background: var(--ui-primary);
     color: white;
     cursor: pointer;
 }

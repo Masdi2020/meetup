@@ -41,9 +41,9 @@ withDefaults(
                 'text-3xl',
                 {
                     'text-blue-600': tone === 'info',
-                    'text-indigo-600': tone === 'indigo',
-                    'text-yellow-600': tone === 'warning',
-                    'text-green-600': tone === 'success',
+                    'text-slate-800': tone === 'indigo',
+                    'text-amber-800': tone === 'warning',
+                    'text-emerald-700': tone === 'success',
                 },
             ]"
         >

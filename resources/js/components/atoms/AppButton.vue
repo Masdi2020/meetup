@@ -35,7 +35,7 @@ withDefaults(
     align-items: center;
     justify-content: center;
     min-height: 44px;
-    padding: 10px 16px;
+    padding: 8px 16px;
     border: 0;
     border-radius: var(--ui-radius);
     font-size: 15px;
@@ -77,11 +77,11 @@ withDefaults(
     background: #eff6ff;
 }
 .app-button--warning {
-    background: #eab308;
+    background: #92400e;
     color: white;
 }
 .app-button--warning:hover:not(:disabled) {
-    background: #ca8a04;
+    background: #78350f;
 }
 .app-button--danger {
     background: #dc2626;
@@ -91,11 +91,11 @@ withDefaults(
     background: #b91c1c;
 }
 .app-button--success {
-    background: #16a34a;
+    background: #047857;
     color: white;
 }
 .app-button--success:hover:not(:disabled) {
-    background: #15803d;
+    background: #065f46;
 }
 .app-button--sm {
     padding: 8px 16px;

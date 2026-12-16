@@ -6,10 +6,11 @@ import AppButton from './AppButton.vue';
 withDefaults(
     defineProps<{
         label: string;
+        showVerb?: boolean;
         href?: string;
         size?: 'sm' | 'lg';
     }>(),
-    { size: 'lg' },
+    { size: 'lg', showVerb: true },
 );
 </script>
 
@@ -22,9 +23,10 @@ withDefaults(
         :aria-label="`Tambah ${label}`"
     >
         <Plus :size="18" aria-hidden="true" />
-        <span
-            ><span class="add-action__verb">Tambah&nbsp;</span>{{ label }}</span
-        >
+        <span>
+            <span v-if="showVerb" class="add-action__verb">Tambah&nbsp;</span
+            >{{ label }}
+        </span>
     </component>
 </template>
 

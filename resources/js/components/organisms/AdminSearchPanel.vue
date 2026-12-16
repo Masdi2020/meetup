@@ -91,6 +91,7 @@ const gridClass = computed(() => {
 
 @media (max-width: 768px) {
     .search-field input {
+        min-height: calc(var(--ui-control-height) + 2px);
         padding-right: 48px;
     }
     .search-field:has(.search-reset) input {

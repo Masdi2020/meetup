@@ -21,7 +21,7 @@ const openRoomBanner = (room: DisplayRoom) => {
         <!-- Header -->
         <PageHeader
             title="Ruangan"
-            description="Pilih ruangan untuk menampilkan banner rapat atau kalender di layar."
+            description="Pilih ruangan untuk menayangkan agenda atau kalender rapat."
         />
 
         <!-- Total Ruangan -->
@@ -59,7 +59,7 @@ const openRoomBanner = (room: DisplayRoom) => {
                             <span
                                 :class="
                                     room.is_available
-                                        ? 'text-emerald-600'
+                                        ? 'text-emerald-700'
                                         : 'text-gray-500'
                                 "
                             >

@@ -82,12 +82,12 @@ watch(selectedRoomIds, () => {
     <div class="app-page availability">
         <PageHeader title="Ketersediaan Ruangan">
             <BookingSheet
-                v-if="isMobile && page.props.auth.user?.role === 'user'"
+                v-if="page.props.auth.user?.role === 'user'"
                 :rooms="bookableRooms"
             />
         </PageHeader>
 
-        <div class="page-grid ui-card ui-card-body">
+        <div class="page-grid ui-card ui-card-body availability-body">
             <component :is="isMobile ? 'details' : 'div'">
                 <summary
                     v-if="isMobile"
@@ -181,6 +181,14 @@ watch(selectedRoomIds, () => {
     border-radius: 4px;
     flex-shrink: 0;
     border: 1px solid rgba(0, 0, 0, 0.1);
+}
+
+@media (max-width: 768px) {
+    .availability-body {
+        --calendar-bottom-space: 96px;
+        padding: 12px 8px;
+        gap: 8px;
+    }
 }
 
 .calendar-card {

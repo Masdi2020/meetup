@@ -39,6 +39,8 @@ const password = computed({
             <AppInput
                 :id="id"
                 v-model="password"
+                :aria-invalid="!!error"
+                :aria-describedby="error && id ? id + '-error' : undefined"
                 :type="visible ? 'text' : 'password'"
                 :placeholder="placeholder"
                 :required="required"
@@ -48,7 +50,6 @@ const password = computed({
             />
             <button
                 type="button"
-                tabindex="-1"
                 class="password-field__toggle"
                 :aria-label="
                     visible ? 'Sembunyikan password' : 'Tampilkan password'
@@ -67,21 +68,21 @@ const password = computed({
     position: relative;
 }
 .password-field :deep(.app-input) {
-    padding-right: 46px;
+    padding-right: 48px;
 }
 .password-field__toggle {
     position: absolute;
     top: 50%;
-    right: 2px;
-    width: 40px;
-    height: 40px;
+    right: 0;
+    width: 44px;
+    height: 44px;
     align-items: center;
     justify-content: center;
     display: inline-flex;
     padding: 0;
     border: 0;
     background: transparent;
-    color: #4d8df7;
+    color: var(--ui-primary);
     cursor: pointer;
     transform: translateY(-50%);
 }

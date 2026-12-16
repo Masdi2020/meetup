@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import dayjs from 'dayjs';
+import 'dayjs/locale/id';
 import {
     computed,
     nextTick,
@@ -95,13 +96,13 @@ const title = computed(() => {
 watch(
     () => props.date,
     (date) => {
-        currentDate.value = dayjs(date);
+        currentDate.value = dayjs(date).locale('id');
     },
     { immediate: true },
 );
 
 function today() {
-    currentDate.value = dayjs();
+    currentDate.value = dayjs().locale('id');
     emit('navigate', currentDate.value.format('YYYY-MM-DD'));
 }
 
@@ -169,7 +170,7 @@ const formattedSelectedDate = computed(() => {
         >
             <summary
                 v-if="collapsibleLegend"
-                class="cursor-pointer text-sm font-medium text-slate-700"
+                class="cursor-pointer py-3 text-sm font-medium text-slate-700"
             >
                 Keterangan warna dan status
             </summary>
@@ -177,7 +178,7 @@ const formattedSelectedDate = computed(() => {
             <div class="calendar-legend">
                 <span class="rounded border bg-white px-2 py-1">Kosong</span>
                 <span class="rounded bg-yellow-200 px-2 py-1 text-yellow-900"
-                    >Ada booking</span
+                    >Ada peminjaman</span
                 >
                 <span class="rounded bg-red-200 px-2 py-1 text-red-900"
                     >Penuh 07:30–16:00</span
@@ -228,7 +229,11 @@ const formattedSelectedDate = computed(() => {
                     <div>
                         <span class="detail-eyebrow">Daftar Peminjaman</span>
                         <h3 id="day-bookings-title">
-                            {{ dayjs(selectedDay).format('dddd, D MMMM YYYY') }}
+                            {{
+                                dayjs(selectedDay)
+                                    .locale('id')
+                                    .format('dddd, D MMMM YYYY')
+                            }}
                         </h3>
                     </div>
                     <button
@@ -361,6 +366,12 @@ const formattedSelectedDate = computed(() => {
     border-radius: var(--ui-radius);
     border: 1px solid var(--ui-border);
 }
+details.calendar-legends {
+    padding-block: 0;
+}
+details.calendar-legends[open] {
+    padding-bottom: 12px;
+}
 .calendar-legend {
     display: flex;
     flex-wrap: wrap;
@@ -378,8 +389,9 @@ const formattedSelectedDate = computed(() => {
     padding: 2px 5px;
     background: #dbeafe;
     color: #1d4ed8;
-    font-size: 10px;
+    font-size: 12px;
     font-weight: 700;
+    line-height: 16px;
 }
 .calendar {
     container-type: inline-size;
@@ -428,7 +440,7 @@ const formattedSelectedDate = computed(() => {
     align-items: flex-start;
     justify-content: space-between;
     gap: 20px;
-    padding-bottom: 18px;
+    padding-bottom: 16px;
     border-bottom: 1px solid #e2e8f0;
 }
 .detail-eyebrow {
@@ -439,8 +451,8 @@ const formattedSelectedDate = computed(() => {
     text-transform: uppercase;
 }
 .detail-header h3 {
-    margin: 5px 0 0;
-    color: #173b7a;
+    margin: 4px 0 0;
+    color: var(--ui-heading);
     font-size: 20px;
 }
 .detail-close {

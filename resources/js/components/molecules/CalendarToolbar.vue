@@ -63,12 +63,14 @@ const emit = defineEmits<{
     margin: 0;
     border: 0;
     font-size: clamp(16px, 2vw, 22px);
-    color: #173b7a;
+    color: var(--ui-heading);
+    font-weight: 600;
 }
 button {
+    min-width: var(--ui-control-height);
     min-height: var(--ui-control-height);
-    padding: 8px 14px;
-    border: 1px solid #cbd5e1;
+    padding: 8px 12px;
+    border: 1px solid var(--ui-control-border);
     background: #fff;
     cursor: pointer;
 }
@@ -84,6 +86,11 @@ button + button {
 button:hover {
     background: #eff6ff;
 }
+.navigation button[aria-label] {
+    font-size: 24px;
+    line-height: 1;
+    padding: 4px;
+}
 .navigation {
     justify-self: center;
     display: flex;
@@ -94,8 +101,8 @@ button:hover {
     justify-self: end;
 }
 .view-switch button.active {
-    border-color: #2563eb;
-    background: #2563eb;
+    border-color: var(--ui-primary);
+    background: var(--ui-primary);
     color: #fff;
 }
 @container (max-width: 760px) {
@@ -123,7 +130,7 @@ button:hover {
     }
     button {
         min-height: var(--ui-control-height);
-        padding: 6px 8px;
+        padding: 8px;
         font-size: 14px;
     }
 }

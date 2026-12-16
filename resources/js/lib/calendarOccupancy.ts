@@ -1,5 +1,16 @@
 import type { CalendarEvent } from '../types/calendar';
 
+export function visibleEventCount(total: number, cellHeight: number): number {
+    const dateAndPadding = 32;
+    const eventWithGap = 26;
+    const rows = Math.max(
+        1,
+        Math.floor((cellHeight - dateAndPadding) / eventWithGap),
+    );
+
+    return Math.min(3, total > rows ? rows - 1 : total);
+}
+
 export function calendarOccupancy(
     events: CalendarEvent[],
     roomIds: number[],

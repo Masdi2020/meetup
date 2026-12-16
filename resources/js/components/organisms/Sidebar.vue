@@ -63,8 +63,6 @@ const toggleLabel = computed(() =>
         :class="{ 'sidebar--collapsed': !isOpen }"
         aria-label="Navigasi utama"
     >
-        <div class="sidebar__glow" aria-hidden="true" />
-
         <header class="sidebar__header">
             <Transition name="brand-fade">
                 <div v-if="isOpen" class="brand-lockup">
@@ -175,27 +173,18 @@ const toggleLabel = computed(() =>
     flex-direction: column;
     overflow: hidden;
     border-right: 1px solid rgb(255 255 255 / 9%);
-    background: linear-gradient(180deg, #173b7a 0%, #102a5c 52%, #091a3d 100%);
+    background: var(--ui-heading);
     color: #fff;
-    box-shadow: 4px 0 20px rgb(15 23 42 / 6%);
-    transition:
-        width 0.2s cubic-bezier(0.4, 0, 0.2, 1),
-        transform 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    transition: transform 0.2s ease-out;
 }
 
 .sidebar--collapsed {
     width: 76px;
 }
 
-.sidebar__glow {
-    position: absolute;
-    top: -100px;
-    right: -100px;
-    width: 260px;
-    height: 260px;
-    border-radius: 999px;
-    background: radial-gradient(circle, rgb(96 165 250 / 22%), transparent 68%);
-    pointer-events: none;
+.sidebar :focus-visible {
+    outline: 2px solid white;
+    outline-offset: 2px;
 }
 
 .sidebar__header {
@@ -205,33 +194,32 @@ const toggleLabel = computed(() =>
     min-height: 88px;
     align-items: center;
     justify-content: space-between;
-    gap: 10px;
-    padding: 18px 16px 14px 18px;
+    gap: 8px;
+    padding: 16px;
     border-bottom: 1px solid rgb(255 255 255 / 9%);
 }
 
 .sidebar--collapsed .sidebar__header {
     justify-content: center;
-    padding: 18px 12px 14px;
+    padding: 16px 12px;
 }
 
 .brand-lockup {
     display: flex;
     min-width: 0;
     align-items: center;
-    gap: 11px;
+    gap: 12px;
 }
 
 .brand-lockup__mark {
     display: grid;
-    width: 42px;
-    height: 42px;
+    width: 36px;
+    height: 36px;
     flex: 0 0 auto;
     place-items: center;
     border: 1px solid rgb(255 255 255 / 22%);
-    border-radius: 13px;
+    border-radius: var(--ui-radius);
     background: rgb(255 255 255 / 94%);
-    box-shadow: 0 8px 20px rgb(3 10 30 / 28%);
 }
 
 .brand-lockup__mark img {
@@ -259,21 +247,20 @@ const toggleLabel = computed(() =>
     margin-top: 2px;
     overflow: hidden;
     color: #a9bee8;
-    font-size: 10px;
+    font-size: 12px;
     font-weight: 600;
-    letter-spacing: 0.04em;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
 }
 
 .sidebar__toggle {
     display: grid;
-    width: 38px;
-    height: 38px;
+    width: 44px;
+    height: 44px;
     flex: 0 0 auto;
     place-items: center;
     border: 1px solid rgb(255 255 255 / 12%);
-    border-radius: 11px;
+    border-radius: var(--ui-radius);
     background: rgb(255 255 255 / 7%);
     color: #dbeafe;
     cursor: pointer;
@@ -309,19 +296,19 @@ const toggleLabel = computed(() =>
 
 .sidebar__section-label,
 .sidebar__group-label {
-    color: #829bc9;
-    font-size: 10px;
+    color: #b6cce3;
+    font-size: 12px;
     font-weight: 700;
-    letter-spacing: 0.16em;
+    letter-spacing: 0.08em;
     text-transform: uppercase;
 }
 
 .sidebar__section-label {
-    padding: 21px 24px 8px;
+    padding: 20px 24px 8px;
 }
 
 .sidebar__group-label {
-    padding: 12px 10px 2px;
+    padding: 12px 12px 4px;
 }
 
 .sidebar__nav {
@@ -331,18 +318,17 @@ const toggleLabel = computed(() =>
     min-height: 0;
     flex: 1;
     flex-direction: column;
-    gap: 6px;
+    gap: 4px;
     overflow-x: hidden;
     overflow-y: auto;
-    padding: 6px 14px 18px;
+    padding: 4px 12px 16px;
     scrollbar-width: thin;
     scrollbar-color: rgb(255 255 255 / 18%) transparent;
-    transition: padding 0.2s ease;
 }
 
 .sidebar--collapsed .sidebar__nav {
     align-items: center;
-    padding: 18px 10px;
+    padding: 16px 8px;
 }
 
 .menu-item {
@@ -352,19 +338,16 @@ const toggleLabel = computed(() =>
     min-height: 48px;
     align-items: center;
     gap: 12px;
-    padding: 7px 10px;
+    padding: 8px 12px;
     border: 1px solid transparent;
-    border-radius: 13px;
+    border-radius: var(--ui-radius);
     color: #bfd0ef;
     text-decoration: none;
     transition:
         border-color 0.2s ease,
         background 0.2s ease,
         color 0.2s ease,
-        transform 0.2s ease,
-        width 0.2s ease,
-        padding 0.18s ease,
-        gap 0.2s ease;
+        transform 0.2s ease;
 }
 
 .menu-item:hover {
@@ -375,16 +358,10 @@ const toggleLabel = computed(() =>
 }
 
 .menu-item--active {
-    border-color: rgb(147 197 253 / 28%);
-    background: linear-gradient(
-        90deg,
-        rgb(59 130 246 / 28%),
-        rgb(59 130 246 / 10%)
-    );
-    color: #fff;
+    background: #eff6ff;
+    color: var(--ui-heading);
     cursor: default;
     pointer-events: none;
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / 7%);
 }
 
 .menu-item--collapsed {
@@ -400,19 +377,10 @@ const toggleLabel = computed(() =>
 
 .menu-item__icon {
     display: grid;
-    width: 34px;
-    height: 34px;
+    width: 20px;
+    height: 20px;
     flex: 0 0 auto;
     place-items: center;
-    border-radius: 10px;
-    background: rgb(255 255 255 / 5%);
-    transition: background 0.2s ease;
-}
-
-.menu-item--active .menu-item__icon {
-    background: #fff;
-    color: #2563eb;
-    box-shadow: 0 5px 14px rgb(3 7 18 / 18%);
 }
 
 .menu-item__text {
@@ -426,7 +394,6 @@ const toggleLabel = computed(() =>
     white-space: nowrap;
     transform: translateX(0);
     transition:
-        max-width 0.18s ease,
         opacity 0.13s ease,
         transform 0.18s ease;
 }
@@ -448,8 +415,8 @@ const toggleLabel = computed(() =>
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
-    gap: 10px;
-    padding: 14px;
+    gap: 8px;
+    padding: 12px;
     border-top: 1px solid rgb(255 255 255 / 9%);
     background: rgb(3 10 30 / 18%);
 }
@@ -460,7 +427,7 @@ const toggleLabel = computed(() =>
 
 .sidebar--collapsed .sidebar__footer {
     grid-template-columns: 1fr;
-    padding: 14px 10px;
+    padding: 12px 8px;
 }
 
 .user-card {
@@ -468,9 +435,9 @@ const toggleLabel = computed(() =>
     min-width: 0;
     min-height: 48px;
     align-items: center;
-    gap: 11px;
-    padding: 5px 4px;
-    border-radius: 11px;
+    gap: 12px;
+    padding: 4px;
+    border-radius: var(--ui-radius);
     color: inherit;
     text-decoration: none;
 }
@@ -489,7 +456,7 @@ const toggleLabel = computed(() =>
     width: 52px;
     justify-content: center;
     margin: 0 auto;
-    padding: 5px 0;
+    padding: 4px 0;
 }
 
 .user-card__avatar {
@@ -528,7 +495,7 @@ const toggleLabel = computed(() =>
 .user-card__identity small {
     margin-top: 2px;
     color: #8fa7d3;
-    font-size: 11px;
+    font-size: 12px;
 }
 
 .brand-fade-enter-active,

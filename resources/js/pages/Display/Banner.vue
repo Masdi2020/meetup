@@ -349,7 +349,14 @@ onUnmounted(() => {
 }
 .display-calendar {
     width: 100%;
-    padding: 88px 24px 80px;
+    --calendar-bottom-space: 104px;
+    padding: 88px 24px var(--calendar-bottom-space);
+}
+@media (max-width: 480px) {
+    .display-calendar {
+        --calendar-bottom-space: 144px;
+        padding: 80px 16px var(--calendar-bottom-space);
+    }
 }
 .slideshow-controls {
     position: fixed;
@@ -386,11 +393,11 @@ onUnmounted(() => {
     font-weight: 600;
     cursor: pointer;
     backdrop-filter: blur(8px);
-    transition: 0.2s;
+    transition: transform 0.2s ease-out;
 }
 
 .back-btn:hover {
-    background: rgba(255, 255, 255, 0.2);
+    background: var(--ui-primary);
 }
 
 .back-btn:active {
@@ -402,7 +409,7 @@ onUnmounted(() => {
     min-height: 100dvh;
     height: 100dvh;
     overflow-y: auto;
-    background: black;
+    background: #081b30;
 
     display: flex;
     justify-content: center;
@@ -425,6 +432,7 @@ onUnmounted(() => {
     align-items: center;
     justify-content: center;
     color: white;
+    font-variant-numeric: tabular-nums;
     text-align: center;
     padding: clamp(24px, 4vw, 64px);
 }
@@ -467,11 +475,11 @@ onUnmounted(() => {
 
     backdrop-filter: blur(8px);
 
-    transition: 0.2s;
+    transition: transform 0.2s ease-out;
 }
 
 .fullscreen-btn:hover {
-    background: rgba(255, 255, 255, 0.2);
+    background: var(--ui-primary);
 }
 
 .fullscreen-btn:active {

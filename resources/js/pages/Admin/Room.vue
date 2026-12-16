@@ -116,7 +116,7 @@ function toggleAvailability(room: Room) {
             @reset="resetFilters"
         />
 
-        <ul class="grid gap-3 md:hidden">
+        <ul v-if="rooms.length" class="grid gap-3 md:hidden">
             <li
                 v-for="room in rooms"
                 :key="room.id"
@@ -142,7 +142,6 @@ function toggleAvailability(room: Room) {
                             </p>
                         </div>
                         <ActionIconButton
-                            class="size-11"
                             action="edit"
                             :label="`Edit ${room.name}`"
                             :disabled="hasEditingCard || updatingStatus"
@@ -169,13 +168,14 @@ function toggleAvailability(room: Room) {
                 </template>
             </li>
         </ul>
-        <p
-            v-if="!rooms.length"
-            class="ui-card p-4 text-sm text-slate-600 md:hidden"
-        >
-            Tidak ada ruangan yang ditemukan.
+        <p v-if="!rooms.length" class="ui-card empty-state" role="status">
+            {{
+                search
+                    ? 'Ruangan tidak ditemukan. Coba nama lain.'
+                    : 'Belum ada ruangan. Gunakan tombol tambah untuk membuat ruangan pertama.'
+            }}
         </p>
-        <div class="ui-card hidden overflow-x-auto md:block">
+        <div v-else class="ui-card hidden overflow-x-auto md:block">
             <table class="w-full min-w-[900px]">
                 <thead class="bg-gray-100">
                     <tr class="text-left text-sm">

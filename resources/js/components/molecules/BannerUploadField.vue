@@ -50,6 +50,7 @@ function clearFile() {
     >
         <BookingFilePicker
             :id="id"
+            :invalid="!!error"
             :label="file ? 'Ganti banner' : 'Pilih gambar banner'"
             hint="JPG atau PNG · Maks. 5 MB"
             accept=".jpg,.jpeg,.png"

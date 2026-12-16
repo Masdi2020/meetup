@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { router, usePage } from '@inertiajs/vue3';
 import { FileText } from '@lucide/vue';
-import { useMediaQuery } from '@vueuse/core';
 import { ref, watch } from 'vue';
 import { ActionIconButton, BookingStatusBadge } from '@/components/atoms';
 import { PageHeader, PagePagination } from '@/components/molecules';
@@ -187,15 +186,14 @@ const finishBooking = () => {
         },
     );
 };
-const isMobile = useMediaQuery('(max-width: 768px)');
 const page = usePage<{ auth: Auth }>();
 </script>
 
 <template>
     <div class="app-page history-page">
-        <PageHeader title="Riwayat Peminjaman Ruang Rapat">
+        <PageHeader title="Riwayat Peminjaman">
             <BookingSheet
-                v-if="isMobile && page.props.auth.user?.role === 'user'"
+                v-if="page.props.auth.user?.role === 'user'"
                 :rooms="bookableRooms"
             />
         </PageHeader>
@@ -217,7 +215,18 @@ const page = usePage<{ auth: Auth }>();
                     </option>
                 </select>
             </div>
-            <div class="table-card ui-card">
+            <p
+                v-if="!histories.data.length"
+                class="ui-card empty-state"
+                role="status"
+            >
+                {{
+                    filterStatus
+                        ? 'Tidak ada peminjaman dengan status ini. Pilih Semua untuk melihat riwayat lainnya.'
+                        : 'Belum ada riwayat peminjaman.'
+                }}
+            </p>
+            <div v-else class="table-card ui-card">
                 <table>
                     <thead>
                         <tr>
@@ -316,10 +325,6 @@ const page = usePage<{ auth: Auth }>();
                                     />
                                 </div>
                             </td>
-                        </tr>
-
-                        <tr v-if="histories.data.length === 0">
-                            <td colspan="8" class="empty">Tidak ada data.</td>
                         </tr>
                     </tbody>
                 </table>
@@ -442,12 +447,6 @@ td {
 
 tbody.history-tbody tr:hover {
     background: #f6f8fc;
-}
-
-.empty {
-    text-align: center;
-    color: gray;
-    padding: 40px;
 }
 
 @media (max-width: 768px) {
