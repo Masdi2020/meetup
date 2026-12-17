@@ -142,13 +142,14 @@ function removeUsernameWhitespace(event: Event) {
 }
 .login-brand {
     display: flex;
-    justify-content: flex-start;
+    justify-content: center;
     align-items: center;
     gap: var(--ui-label-gap);
     margin-bottom: var(--ui-gap);
     color: var(--ui-heading);
     font-size: 18px;
     font-weight: 600;
+    text-align: center;
     overflow-wrap: anywhere;
 }
 .title {
@@ -158,10 +159,12 @@ function removeUsernameWhitespace(event: Event) {
     font-weight: 600;
     line-height: 1.25;
     letter-spacing: -0.025em;
+    text-align: center;
 }
 .login-description {
     margin-bottom: var(--ui-field-gap);
     color: var(--ui-muted);
+    text-align: center;
 }
 .login-help {
     margin-top: var(--ui-field-gap);
@@ -169,5 +172,6 @@ function removeUsernameWhitespace(event: Event) {
     border-top: 1px solid var(--ui-border);
     color: var(--ui-muted);
     font-size: 13px;
+    text-align: center;
 }
 </style>
