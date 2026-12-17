@@ -85,6 +85,7 @@ it('limits account management to viewing and password resets for admins', functi
 });
 
 it('allows admins to reset passwords for non-super-admin accounts without changing their roles', function (string $code) {
+    config(['auth.default_password' => 'configured-reset-password']);
     $actor = roleAccessUser('admin');
     $target = roleAccessUser($code, 'target');
     $before = $target->password;
@@ -96,6 +97,7 @@ it('allows admins to reset passwords for non-super-admin accounts without changi
     expect($target->fresh()->password)->not->toBe($before)
         ->and($target->fresh()->role)->toBe($code)
         ->and($target->fresh()->force_change_password)->toBeTrue();
+    expect(Hash::check('configured-reset-password', $target->fresh()->password))->toBeTrue();
     $this->assertDatabaseHas('audits', [
         'entity_type' => 'User', 'entity_id' => $target->id, 'action' => 'password_reset', 'changed_by' => $actor->id,
     ]);
@@ -226,6 +228,7 @@ it('protects super admin accounts from changes by an admin', function (string $m
 })->with([['PUT', ''], ['POST', '/reset-password'], ['DELETE', '']]);
 
 it('allows a super admin to reset another super admins password', function () {
+    config(['auth.default_password' => 'configured-reset-password']);
     $actor = roleAccessUser('super_admin');
     $target = roleAccessUser('super_admin', 'super');
     $oldPassword = $target->password;
@@ -235,6 +238,7 @@ it('allows a super admin to reset another super admins password', function () {
 
     expect($target->fresh()->password)->not->toBe($oldPassword)
         ->and($target->fresh()->force_change_password)->toBeTrue();
+    expect(Hash::check('configured-reset-password', $target->fresh()->password))->toBeTrue();
 });
 
 it('authorizes booking broadcasts using the assigned role', function (string $code, bool $allowed) {

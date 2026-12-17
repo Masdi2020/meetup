@@ -93,7 +93,7 @@ DB_CONNECTION=sqlite
 DEFAULT_PASSWORD=ganti-dengan-password-awal-lokal
 ```
 
-`DEFAULT_PASSWORD` digunakan untuk akun yang tidak memiliki password khusus pada seeder, serta pengelolaan password pengguna. Isi sebelum menjalankan seeder. Nama tampilan aplikasi juga memiliki pengaturan tersendiri di menu admin.
+`DEFAULT_PASSWORD` digunakan untuk akun yang tidak memiliki password khusus pada seeder dan sebagai password sementara setiap kali admin mereset password pengguna. Isi sebelum menjalankan seeder atau mereset password. Semua reset akan menggunakan nilai yang sama dan pengguna wajib menggantinya saat login berikutnya, jadi gunakan hanya sementara dan ganti nilainya setelah kebutuhan ini selesai. Nama tampilan aplikasi juga memiliki pengaturan tersendiri di menu admin.
 
 ### 3. Konfigurasi pembaruan langsung
 
@@ -153,7 +153,7 @@ php artisan storage:link
 
 Seeder mengisi status peminjaman, fasilitas, ruangan, pengaturan, dan akun awal. Jalankan pada database baru; beberapa seeder membuat data langsung sehingga pengulangan dapat menyebabkan duplikasi atau kegagalan karena data sudah ada.
 
-Semua akun awal, termasuk `admin` dan `display`, menggunakan `DEFAULT_PASSWORD` dan wajib menggantinya saat login pertama. Isi nilai tersebut sebelum menjalankan seeder; seeder menolak password awal yang kosong. Akun display menggunakan remember cookie agar dapat masuk kembali setelah sesi berakhir. Password baru minimal 8 karakter tanpa spasi.
+Semua akun awal, termasuk `admin` dan `display`, menggunakan `DEFAULT_PASSWORD` dan wajib menggantinya saat login pertama. Isi nilai tersebut sebelum menjalankan seeder; seeder dan reset password menolak nilai yang kosong. Akun display menggunakan remember cookie agar dapat masuk kembali setelah sesi berakhir. Password baru minimal 8 karakter tanpa spasi.
 
 ## Menjalankan aplikasi
 
