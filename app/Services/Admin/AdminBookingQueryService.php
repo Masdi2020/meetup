@@ -2,11 +2,17 @@
 
 namespace App\Services\Admin;
 
+use App\Enums\BookingAttachmentType;
 use App\Models\Booking;
+use App\Models\BookingAttachment;
 use App\Models\BookingStatus;
 use App\Models\Room;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+use RuntimeException;
+use Throwable;
 
 class AdminBookingQueryService
 {
@@ -136,52 +142,132 @@ class AdminBookingQueryService
     ): array {
         /** @var array<int, string> $selectedColumns */
         $selectedColumns = $data['columns'];
-        /** @var array<int, string>|null $selectedStatuses */
-        $selectedStatuses = $data['statuses'] ?? null;
-        $bookingsQuery = $this->filteredBookings(
-            $search,
-            $status,
-            $roomId,
-            $selectedStatuses,
-        );
-        $period = $data['period'] ?? 'all';
-
-        if ($period === 'date') {
-            $bookingsQuery->whereDate('date', (string) $data['date']);
-        } elseif ($period === 'range') {
-            $bookingsQuery->whereBetween('date', [
-                (string) $data['start_date'],
-                (string) $data['end_date'],
-            ]);
-        } elseif ($period === 'month') {
-            [$year, $month] = explode('-', (string) $data['month']);
-            $bookingsQuery->whereYear('date', $year)->whereMonth('date', $month);
-        } elseif ($period === 'year') {
-            $bookingsQuery->whereYear('date', (int) $data['year']);
-        }
-
+        $includeAttachments = (bool) ($data['include_attachments'] ?? false);
+        $bookingsQuery = $this->exportBookingsQuery($data, $search, $status, $roomId);
         $preview = (bool) ($data['preview'] ?? false);
         $total = $preview ? (clone $bookingsQuery)->count() : null;
+
+        if ($includeAttachments) {
+            $bookingsQuery->with([
+                'documentations:id,booking_id,original_filename,path,url,type',
+                'meetingMinutes:id,booking_id,original_filename,path,url,type',
+                'meetingMinutesLink:id,booking_id,original_filename,path,url,type',
+            ]);
+        }
+
         $bookings = $bookingsQuery
             ->when($preview, fn ($query) => $query->limit(20))
-            ->orderByDesc('date')
-            ->orderByDesc('start_time')
-            ->orderByDesc('id')
             ->get();
 
-        return [
+        $result = [
             'columns' => collect($selectedColumns)->map(fn (string $key) => [
                 'key' => $key,
                 'label' => self::EXPORT_COLUMNS[$key],
             ])->prepend(['key' => 'number', 'label' => 'No'])->values(),
             'rows' => $bookings->values()->map(fn (Booking $booking, int $index) => collect($selectedColumns)
                 ->mapWithKeys(fn (string $column) => [$column => $this->exportValue($booking, $column)])
-                ->prepend($index + 1, 'number')),
+                ->prepend($index + 1, 'number')
+                ->put('booking_id', $booking->id)),
             'meta' => [
                 'total' => $total ?? $bookings->count(),
                 'exported_at' => now()->format('d/m/Y H:i'),
             ],
         ];
+
+        if ($includeAttachments) {
+            $result['attachments'] = $bookings->flatMap(function (Booking $booking): array {
+                $attachments = $booking->documentations
+                    ->map(fn (BookingAttachment $attachment) => $this->exportAttachment($booking, $attachment))
+                    ->all();
+
+                foreach ([$booking->meetingMinutes, $booking->meetingMinutesLink] as $attachment) {
+                    if ($attachment instanceof BookingAttachment) {
+                        $attachments[] = $this->exportAttachment($booking, $attachment);
+                    }
+                }
+
+                return $attachments;
+            })->values();
+        }
+
+        return $result;
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    public function createArchive(
+        array $data,
+        string $search,
+        string $status,
+        ?int $roomId,
+        UploadedFile $indexFile,
+        string $format,
+    ): string {
+        $bookings = $this->exportBookingsQuery($data, $search, $status, $roomId)
+            ->with([
+                'documentations:id,booking_id,original_filename,path,url,type',
+                'meetingMinutes:id,booking_id,original_filename,path,url,type',
+                'meetingMinutesLink:id,booking_id,original_filename,path,url,type',
+            ])
+            ->get();
+        $archivePath = tempnam(sys_get_temp_dir(), 'booking-export-');
+
+        if ($archivePath === false) {
+            throw new RuntimeException('Gagal menyiapkan file sementara untuk ekspor.');
+        }
+
+        $archive = new \ZipArchive;
+        $opened = $archive->open($archivePath, \ZipArchive::CREATE | \ZipArchive::OVERWRITE);
+
+        if ($opened !== true) {
+            $this->removeTemporaryArchive($archivePath);
+
+            throw new RuntimeException('Gagal membuat arsip ZIP ekspor.');
+        }
+
+        try {
+            $indexPath = $indexFile->getRealPath();
+
+            if (! $indexFile->isValid() || ! is_string($indexPath) || ! $archive->addFile($indexPath, "index.{$format}")) {
+                throw new RuntimeException('Gagal menambahkan indeks ke arsip ekspor.');
+            }
+
+            $disk = Storage::disk('local');
+
+            foreach ($bookings as $booking) {
+                $attachments = $booking->documentations
+                    ->concat(collect([$booking->meetingMinutes, $booking->meetingMinutesLink])->filter());
+
+                foreach ($attachments as $attachment) {
+                    if ($attachment->path === null) {
+                        continue;
+                    }
+
+                    if (! $disk->exists($attachment->path)) {
+                        throw new RuntimeException("File lampiran {$attachment->original_filename} tidak ditemukan.");
+                    }
+
+                    if (! $archive->addFile(
+                        $disk->path($attachment->path),
+                        $this->archivePath($booking, $attachment),
+                    )) {
+                        throw new RuntimeException("Gagal menambahkan file lampiran {$attachment->original_filename} ke arsip.");
+                    }
+                }
+            }
+
+            if (! $archive->close()) {
+                throw new RuntimeException('Gagal menyelesaikan arsip ZIP ekspor.');
+            }
+        } catch (Throwable $exception) {
+            $archive->close();
+            $this->removeTemporaryArchive($archivePath);
+
+            throw $exception;
+        }
+
+        return $archivePath;
     }
 
     /**
@@ -214,6 +300,82 @@ class AdminBookingQueryService
             $status !== '',
             fn ($query) => $query->whereHas('status', fn ($query) => $query->where('code', $status))
         );
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return Builder<Booking>
+     */
+    private function exportBookingsQuery(
+        array $data,
+        string $search,
+        string $status,
+        ?int $roomId,
+    ): Builder {
+        /** @var array<int, string>|null $selectedStatuses */
+        $selectedStatuses = $data['statuses'] ?? null;
+        $query = $this->filteredBookings($search, $status, $roomId, $selectedStatuses);
+        $period = $data['period'] ?? 'all';
+
+        if ($period === 'date') {
+            $query->whereDate('date', (string) $data['date']);
+        } elseif ($period === 'range') {
+            $query->whereBetween('date', [
+                (string) $data['start_date'],
+                (string) $data['end_date'],
+            ]);
+        } elseif ($period === 'month') {
+            [$year, $month] = explode('-', (string) $data['month']);
+            $query->whereYear('date', $year)->whereMonth('date', $month);
+        } elseif ($period === 'year') {
+            $query->whereYear('date', (int) $data['year']);
+        }
+
+        return $query
+            ->orderByDesc('date')
+            ->orderByDesc('start_time')
+            ->orderByDesc('id');
+    }
+
+    /** @return array<string, int|string|null> */
+    private function exportAttachment(Booking $booking, BookingAttachment $attachment): array
+    {
+        return [
+            'booking_id' => $booking->id,
+            'id' => $attachment->id,
+            'type' => $attachment->type->value,
+            'original_filename' => $attachment->original_filename,
+            'archive_path' => $attachment->path === null ? null : $this->archivePath($booking, $attachment),
+            'url' => $attachment->url,
+        ];
+    }
+
+    private function archivePath(Booking $booking, BookingAttachment $attachment): string
+    {
+        $category = match ($attachment->type) {
+            BookingAttachmentType::Documentation => 'dokumentasi',
+            BookingAttachmentType::MeetingMinutes => 'notulensi',
+            default => throw new RuntimeException('Jenis lampiran tidak dapat dimasukkan ke arsip peminjaman.'),
+        };
+        $filename = basename(str_replace('\\', '/', $attachment->original_filename));
+        $filename = preg_replace('/[^A-Za-z0-9._-]+/', '-', $filename) ?? '';
+        $filename = trim($filename, '.-_') ?: 'lampiran';
+
+        return sprintf(
+            '%s/ID-%d/%s/%d-%s',
+            $booking->date->format('Y'),
+            $booking->id,
+            $category,
+            $attachment->id,
+            $filename,
+        );
+    }
+
+    private function removeTemporaryArchive(string $archivePath): void
+    {
+        if (is_file($archivePath) && ! unlink($archivePath)) {
+            report(new RuntimeException('Gagal menghapus file sementara arsip ekspor.'));
+        }
     }
 
     private function exportValue(Booking $booking, string $column): string|int

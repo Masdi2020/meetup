@@ -16,7 +16,12 @@ export type BookingExportColumnKey =
     | 'request'
     | 'processed_notes'
     | 'submitted_at'
-    | 'processed_at';
+    | 'processed_at'
+    | 'booking_id'
+    | 'documentation_files'
+    | 'documentation_links'
+    | 'meeting_minutes_files'
+    | 'meeting_minutes_links';
 
 export interface BookingExportColumn {
     key: BookingExportColumnKey;
@@ -30,11 +35,19 @@ export interface BookingExportPayload {
         total: number;
         exported_at: string;
     };
+    attachments?: BookingExportAttachment[];
 }
 
-const fileDate = () => new Date().toISOString().slice(0, 10);
+export interface BookingExportAttachment {
+    booking_id: number;
+    id: number;
+    type: 'documentation' | 'meeting_minutes';
+    original_filename: string;
+    archive_path: string | null;
+    url: string | null;
+}
 
-const downloadBlob = (blob: Blob, filename: string) => {
+export const downloadBlob = (blob: Blob, filename: string) => {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
 
@@ -46,10 +59,79 @@ const downloadBlob = (blob: Blob, filename: string) => {
     URL.revokeObjectURL(url);
 };
 
+export const createBookingExportIndex = (
+    payload: BookingExportPayload,
+): BookingExportPayload => {
+    const attachmentsByBooking = new Map<number, BookingExportAttachment[]>();
+
+    for (const attachment of payload.attachments ?? []) {
+        const bookingAttachments =
+            attachmentsByBooking.get(attachment.booking_id) ?? [];
+        bookingAttachments.push(attachment);
+        attachmentsByBooking.set(attachment.booking_id, bookingAttachments);
+    }
+
+    const attachmentColumns: BookingExportColumn[] = [
+        { key: 'documentation_files', label: 'Dokumentasi (di ZIP)' },
+        { key: 'documentation_links', label: 'Tautan Dokumentasi' },
+        { key: 'meeting_minutes_files', label: 'Notulensi (di ZIP)' },
+        { key: 'meeting_minutes_links', label: 'Tautan Notulensi' },
+    ];
+    const identityColumn = payload.columns.some((column) => column.key === 'id')
+        ? []
+        : [{ key: 'id' as const, label: 'ID' }];
+
+    return {
+        ...payload,
+        columns: [...payload.columns, ...identityColumn, ...attachmentColumns],
+        rows: payload.rows.map((row) => {
+            const bookingId = Number(row.booking_id);
+            const attachments = attachmentsByBooking.get(bookingId) ?? [];
+            const valuesFor = (
+                type: BookingExportAttachment['type'],
+                field: 'archive_path' | 'url',
+            ) =>
+                attachments
+                    .filter(
+                        (attachment) =>
+                            attachment.type === type &&
+                            attachment[field] !== null,
+                    )
+                    .map((attachment) => attachment[field])
+                    .join('\n');
+
+            return {
+                ...row,
+                id: row.id ?? row.booking_id,
+                documentation_files: valuesFor('documentation', 'archive_path'),
+                documentation_links: valuesFor('documentation', 'url'),
+                meeting_minutes_files: valuesFor(
+                    'meeting_minutes',
+                    'archive_path',
+                ),
+                meeting_minutes_links: valuesFor('meeting_minutes', 'url'),
+            };
+        }),
+    };
+};
+
 const cellValue = (
     row: BookingExportPayload['rows'][number],
     column: BookingExportColumn,
 ) => row[column.key] ?? '';
+
+const isExternalLinkColumn = (key: BookingExportColumnKey) =>
+    key === 'documentation_links' || key === 'meeting_minutes_links';
+
+const isHttpUrl = (value: string) => {
+    try {
+        const url = new URL(value);
+
+        return url.protocol === 'http:' || url.protocol === 'https:';
+    } catch {
+        return false;
+    }
+};
 
 const safeCsvValue = (value: string | number) => {
     let text = String(value);
@@ -62,7 +144,7 @@ const safeCsvValue = (value: string | number) => {
     return `"${text.replaceAll('"', '""')}"`;
 };
 
-const exportCsv = (payload: BookingExportPayload) => {
+const exportCsv = (payload: BookingExportPayload): Blob => {
     const lines = [
         payload.columns.map((column) => safeCsvValue(column.label)).join(','),
         ...payload.rows.map((row) =>
@@ -72,53 +154,71 @@ const exportCsv = (payload: BookingExportPayload) => {
         ),
     ];
 
-    downloadBlob(
-        new Blob([`\uFEFF${lines.join('\r\n')}`], {
-            type: 'text/csv;charset=utf-8',
-        }),
-        `peminjaman-${fileDate()}.csv`,
-    );
+    return new Blob([`\uFEFF${lines.join('\r\n')}`], {
+        type: 'text/csv;charset=utf-8',
+    });
 };
 
-const exportExcel = async (payload: BookingExportPayload) => {
+const exportExcel = async (payload: BookingExportPayload): Promise<Blob> => {
     const { default: writeXlsxFile } = await import('write-excel-file/browser');
-    const sheetData = [
-        payload.columns.map((column) => ({
-            value: column.label,
-            fontWeight: 'bold' as const,
-            backgroundColor: '#2563EB',
-            textColor: '#FFFFFF',
-            align: 'center' as const,
-        })),
-        ...payload.rows.map((row) =>
+    const workbook = writeXlsxFile(
+        [
             payload.columns.map((column) => ({
-                value: cellValue(row, column),
-                wrap: true,
-                verticalAlign: 'top' as const,
+                value: column.label,
+                fontWeight: 'bold' as const,
+                backgroundColor: '#2563EB',
+                textColor: '#FFFFFF',
+                align: 'center' as const,
             })),
-        ),
-    ];
-    const columns = payload.columns.map((column) => ({
-        width: Math.min(
-            45,
-            Math.max(
-                14,
-                column.label.length + 2,
-                ...payload.rows.map(
-                    (row) => String(cellValue(row, column)).length + 2,
-                ),
-            ),
-        ),
-    }));
+            ...payload.rows.map((row) =>
+                payload.columns.map((column) => {
+                    const value = cellValue(row, column);
 
-    await writeXlsxFile(sheetData, {
-        sheet: 'Peminjaman',
-        columns,
-        stickyRowsCount: 1,
-    }).toFile(`peminjaman-${fileDate()}.xlsx`);
+                    if (
+                        isExternalLinkColumn(column.key) &&
+                        typeof value === 'string' &&
+                        isHttpUrl(value)
+                    ) {
+                        const escapedUrl = value.replaceAll('"', '""');
+
+                        return {
+                            value: `=HYPERLINK("${escapedUrl}","${escapedUrl}")`,
+                            type: 'Formula' as const,
+                            wrap: true,
+                            verticalAlign: 'top' as const,
+                        };
+                    }
+
+                    return {
+                        value,
+                        wrap: true,
+                        verticalAlign: 'top' as const,
+                    };
+                }),
+            ),
+        ],
+        {
+            sheet: 'Indeks Peminjaman',
+            columns: payload.columns.map((column) => ({
+                width: Math.min(
+                    45,
+                    Math.max(
+                        14,
+                        column.label.length + 2,
+                        ...payload.rows.map(
+                            (row) => String(cellValue(row, column)).length + 2,
+                        ),
+                    ),
+                ),
+            })),
+            stickyRowsCount: 1,
+        },
+    );
+
+    return workbook.toBlob();
 };
 
-const exportPdf = async (payload: BookingExportPayload) => {
+const exportPdf = async (payload: BookingExportPayload): Promise<Blob> => {
     const [{ jsPDF }, { default: autoTable }] = await Promise.all([
         import('jspdf'),
         import('jspdf-autotable'),
@@ -161,27 +261,43 @@ const exportPdf = async (payload: BookingExportPayload) => {
                 { align: 'right' },
             );
         },
+        didDrawCell: ({ cell, column, row }) => {
+            if (row.section !== 'body') {
+                return;
+            }
+
+            const exportColumn = payload.columns[column.index];
+            const value = cell.raw;
+
+            if (
+                exportColumn &&
+                isExternalLinkColumn(exportColumn.key) &&
+                typeof value === 'string' &&
+                isHttpUrl(value)
+            ) {
+                document.link(cell.x, cell.y, cell.width, cell.height, {
+                    url: value,
+                });
+            }
+        },
     });
-    document.save(`peminjaman-${fileDate()}.pdf`);
+
+    return document.output('blob');
 };
 
-export const downloadBookingExport = async (
+export const createBookingExportBlob = async (
     format: BookingExportFormat,
     payload: BookingExportPayload,
-) => {
+): Promise<Blob> => {
     if (format === 'csv') {
-        exportCsv(payload);
-
-        return;
+        return exportCsv(payload);
     }
 
     if (format === 'xlsx') {
-        await exportExcel(payload);
-
-        return;
+        return exportExcel(payload);
     }
 
-    await exportPdf(payload);
+    return exportPdf(payload);
 };
 
 export interface BookingExportOptions {

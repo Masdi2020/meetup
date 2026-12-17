@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\BookingAttachmentType;
 use App\Models\Booking;
 use App\Models\BookingStatus;
 use App\Models\Facility;
@@ -7,8 +8,10 @@ use App\Models\Role;
 use App\Models\Room;
 use App\Models\User;
 use Illuminate\Database\Events\QueryExecuted;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
 
 function filterUser(string $name, string $username, string $role): User
@@ -320,6 +323,133 @@ it('exports an automatic number column followed by the selected ID column', func
         ->toEqualCanonicalizing($bookings->pluck('id')->all());
 });
 
+it('includes private file paths and external result links in archive export data', function () {
+    $admin = filterUser('Admin', 'archive-data-admin', 'admin');
+    $room = filterRoom('Archive data room');
+    $status = BookingStatus::create(['code' => 'FINISHED', 'label' => 'Finished']);
+    $booking = Booking::create([
+        'room_id' => $room->id,
+        'user_id' => $admin->id,
+        'date' => '2026-09-03',
+        'start_time' => '09:00',
+        'end_time' => '10:00',
+        'title' => 'Archive data meeting',
+        'participants_count' => 3,
+        'status_id' => $status->id,
+    ]);
+    $documentationPath = "booking-results/{$booking->id}/documentation/photo.png";
+    Storage::disk('local')->put($documentationPath, 'photo contents');
+    $documentation = $booking->attachments()->create([
+        'original_filename' => 'photo.png',
+        'filename' => 'photo.png',
+        'path' => $documentationPath,
+        'type' => BookingAttachmentType::Documentation,
+        'uploaded_by' => $admin->id,
+    ]);
+    $minutesUrl = 'https://docs.example.test/minutes';
+    $minutesLink = $booking->attachments()->create([
+        'original_filename' => 'docs.example.test',
+        'url' => $minutesUrl,
+        'type' => BookingAttachmentType::MeetingMinutes,
+        'uploaded_by' => $admin->id,
+    ]);
+
+    $this->actingAs($admin)->json('POST', '/admin/bookings/export-data', [
+        'columns' => ['activity'],
+        'statuses' => ['FINISHED'],
+        'period' => 'all',
+        'include_attachments' => true,
+    ])->assertOk()
+        ->assertJsonPath('rows.0.booking_id', $booking->id)
+        ->assertJsonPath('attachments.0.id', $documentation->id)
+        ->assertJsonPath('attachments.0.archive_path', "2026/ID-{$booking->id}/dokumentasi/{$documentation->id}-photo.png")
+        ->assertJsonPath('attachments.1.id', $minutesLink->id)
+        ->assertJsonPath('attachments.1.archive_path', null)
+        ->assertJsonPath('attachments.1.url', $minutesUrl);
+});
+
+it('downloads a ZIP with the selected index and only matching uploaded result files', function () {
+    Storage::fake('local');
+    $admin = filterUser('Admin', 'archive-download-admin', 'admin');
+    $room = filterRoom('Archive download room');
+    $finished = BookingStatus::create(['code' => 'FINISHED', 'label' => 'Finished']);
+    $pending = BookingStatus::create(['code' => 'PENDING', 'label' => 'Pending']);
+    $booking = Booking::create([
+        'room_id' => $room->id,
+        'user_id' => $admin->id,
+        'date' => '2026-09-03',
+        'start_time' => '09:00',
+        'end_time' => '10:00',
+        'title' => 'Included meeting',
+        'participants_count' => 3,
+        'status_id' => $finished->id,
+    ]);
+    $includedPath = "booking-results/{$booking->id}/documentation/photo.png";
+    Storage::disk('local')->put($includedPath, 'photo contents');
+    $documentation = $booking->attachments()->create([
+        'original_filename' => 'photo.png',
+        'filename' => 'photo.png',
+        'path' => $includedPath,
+        'type' => BookingAttachmentType::Documentation,
+        'uploaded_by' => $admin->id,
+    ]);
+    $minutesPath = "booking-results/{$booking->id}/meeting_minutes/minutes.pdf";
+    Storage::disk('local')->put($minutesPath, 'minutes contents');
+    $minutes = $booking->attachments()->create([
+        'original_filename' => 'minutes.pdf',
+        'filename' => 'minutes.pdf',
+        'path' => $minutesPath,
+        'type' => BookingAttachmentType::MeetingMinutes,
+        'uploaded_by' => $admin->id,
+    ]);
+    $excludedBooking = Booking::create([
+        'room_id' => $room->id,
+        'user_id' => $admin->id,
+        'date' => '2026-09-04',
+        'start_time' => '09:00',
+        'end_time' => '10:00',
+        'title' => 'Excluded meeting',
+        'participants_count' => 2,
+        'status_id' => $pending->id,
+    ]);
+    $excludedPath = "booking-results/{$excludedBooking->id}/documentation/excluded.png";
+    Storage::disk('local')->put($excludedPath, 'excluded contents');
+    $excludedBooking->attachments()->create([
+        'original_filename' => 'excluded.png',
+        'filename' => 'excluded.png',
+        'path' => $excludedPath,
+        'type' => BookingAttachmentType::Documentation,
+        'uploaded_by' => $admin->id,
+    ]);
+
+    $response = $this->actingAs($admin)->post('/admin/bookings/export-archive', [
+        'columns' => ['id', 'activity'],
+        'statuses' => ['FINISHED'],
+        'period' => 'date',
+        'date' => '2026-09-03',
+        'format' => 'csv',
+        'index' => UploadedFile::fake()->createWithContent('index.csv', "ID,Kegiatan\n{$booking->id},Included meeting"),
+    ])->assertOk()->assertDownload();
+
+    $archivePath = $response->baseResponse->getFile()->getPathname();
+    $archive = new ZipArchive;
+    expect($archive->open($archivePath))->toBeTrue();
+
+    try {
+        expect($archive->numFiles)->toBe(3);
+        expect($archive->getFromName('index.csv'))->toBe("ID,Kegiatan\n{$booking->id},Included meeting");
+        expect($archive->getFromName("2026/ID-{$booking->id}/dokumentasi/{$documentation->id}-photo.png"))->toBe('photo contents');
+        expect($archive->getFromName("2026/ID-{$booking->id}/notulensi/{$minutes->id}-minutes.pdf"))->toBe('minutes contents');
+        expect($archive->getFromName("2026/ID-{$excludedBooking->id}/dokumentasi/{$excludedBooking->id}-excluded.png"))->toBeFalse();
+    } finally {
+        $archive->close();
+
+        if (is_file($archivePath)) {
+            unlink($archivePath);
+        }
+    }
+});
+
 it('rejects unsupported booking export options through its form request', function () {
     $admin = filterUser('Admin', 'invalid-export-admin', 'admin');
 
@@ -335,13 +465,29 @@ it('rejects unsupported booking export options through its form request', functi
         ->assertJsonValidationErrors(['columns.0', 'statuses.0', 'period']);
 });
 
+it('requires an index file and a supported format for archive exports', function () {
+    $admin = filterUser('Admin', 'invalid-archive-admin', 'admin');
+
+    $this->actingAs($admin)
+        ->json('POST', '/admin/bookings/export-archive', [
+            'columns' => ['id'],
+            'statuses' => ['FINISHED'],
+            'period' => 'all',
+            'format' => 'docx',
+        ])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors(['format', 'index']);
+});
+
 it('restricts booking export queries to administrators', function () {
     $query = ['columns' => ['id'], 'period' => 'all'];
 
     $this->json('POST', '/admin/bookings/export-data', $query)->assertUnauthorized();
+    $this->json('POST', '/admin/bookings/export-archive', [])->assertUnauthorized();
 
     $user = filterUser('Pengguna', 'export-forbidden-user', 'user');
     $this->actingAs($user)->json('POST', '/admin/bookings/export-data', $query)->assertForbidden();
+    $this->json('POST', '/admin/bookings/export-archive', [])->assertForbidden();
 });
 
 it('requires a csrf token for booking export queries without a trusted origin', function () {

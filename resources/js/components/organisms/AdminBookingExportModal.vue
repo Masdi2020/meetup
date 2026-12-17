@@ -3,7 +3,11 @@ import { http } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
 import { AppButton, AppInput, AppSelect } from '@/components/atoms';
 import AppModal from '@/components/organisms/AppModal.vue';
-import { downloadBookingExport } from '@/lib/bookingExport';
+import {
+    createBookingExportBlob,
+    createBookingExportIndex,
+    downloadBlob,
+} from '@/lib/bookingExport';
 import type {
     BookingExportColumnKey,
     BookingExportFormat,
@@ -11,7 +15,8 @@ import type {
     BookingExportOptions,
 } from '@/lib/bookingExport';
 import { bookingStatusLabel } from '@/lib/eventStatusLabels';
-import { exportData } from '@/routes/admin/bookings';
+import { csrfToken } from '@/routes';
+import { exportArchive, exportData } from '@/routes/admin/bookings';
 import type { BookingStatus } from '@/types/admin';
 
 const props = defineProps<{
@@ -179,7 +184,10 @@ watch(
     { deep: true },
 );
 
-async function fetchExport(preview: boolean): Promise<BookingExportPayload> {
+function buildExportQuery(
+    preview: boolean,
+    includeAttachments = false,
+): Record<string, string | string[]> {
     const query: Record<string, string | string[]> = {
         search: props.search,
         room: props.room,
@@ -190,6 +198,10 @@ async function fetchExport(preview: boolean): Promise<BookingExportPayload> {
         period: exportPeriod.value,
         preview: preview ? '1' : '0',
     };
+
+    if (includeAttachments) {
+        query.include_attachments = '1';
+    }
 
     if (exportPeriod.value === 'date') {
         query.date = exportDate.value;
@@ -202,13 +214,78 @@ async function fetchExport(preview: boolean): Promise<BookingExportPayload> {
         query.year = exportYear.value;
     }
 
+    return query;
+}
+
+async function fetchExport(
+    preview: boolean,
+    includeAttachments = false,
+): Promise<BookingExportPayload> {
     const response = await http.getClient().request({
         ...exportData(),
         headers: { Accept: 'application/json' },
-        data: query,
+        data: buildExportQuery(preview, includeAttachments),
     });
 
     return JSON.parse(response.data) as BookingExportPayload;
+}
+
+async function downloadExportArchive(
+    query: Record<string, string | string[]>,
+    index: Blob,
+) {
+    const csrfResponse = await fetch(csrfToken.url(), {
+        method: 'GET',
+        credentials: 'same-origin',
+    });
+
+    if (!csrfResponse.ok) {
+        throw new Error('Gagal memvalidasi sesi sebelum menyiapkan arsip.');
+    }
+
+    const csrfData = (await csrfResponse.json()) as { token: string };
+    const formData = new FormData();
+
+    for (const [key, value] of Object.entries(query)) {
+        if (Array.isArray(value)) {
+            value.forEach((item) => formData.append(`${key}[]`, item));
+        } else {
+            formData.append(key, value);
+        }
+    }
+
+    formData.append('format', exportFormat.value);
+    formData.append(
+        'index',
+        new File([index], `index.${exportFormat.value}`, {
+            type: index.type,
+        }),
+    );
+
+    const response = await fetch(exportArchive().url, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: {
+            Accept: 'application/json, application/zip',
+            'X-CSRF-TOKEN': csrfData.token,
+        },
+        body: formData,
+    });
+
+    const contentType = response.headers.get('content-type') ?? '';
+
+    if (!response.ok || !contentType.includes('application/zip')) {
+        throw new Error(
+            `Server tidak mengembalikan arsip ZIP yang valid (HTTP ${response.status}). Periksa sesi dan muat ulang preview.`,
+        );
+    }
+
+    const archive = await response.blob();
+    const disposition = response.headers.get('content-disposition') ?? '';
+    const filename =
+        /filename="?([^";]+)"?/i.exec(disposition)?.[1] ?? 'peminjaman.zip';
+
+    downloadBlob(archive, filename);
 }
 
 async function loadExportPreview() {
@@ -261,8 +338,15 @@ async function downloadPreview() {
     exportError.value = '';
 
     try {
-        const payload = await fetchExport(false);
-        await downloadBookingExport(exportFormat.value, payload);
+        const query = buildExportQuery(false, true);
+        const payload = await fetchExport(false, true);
+        const index = createBookingExportIndex(payload);
+        const indexFile = await createBookingExportBlob(
+            exportFormat.value,
+            index,
+        );
+
+        await downloadExportArchive(query, indexFile);
         emit('close');
     } catch (error) {
         exportError.value =
@@ -302,17 +386,17 @@ watch(
                             {
                                 value: 'pdf',
                                 label: 'PDF',
-                                description: 'Siap cetak',
+                                description: 'Indeks PDF di dalam ZIP',
                             },
                             {
                                 value: 'xlsx',
                                 label: 'Excel',
-                                description: 'File .xlsx',
+                                description: 'Indeks XLSX di dalam ZIP',
                             },
                             {
                                 value: 'csv',
                                 label: 'CSV',
-                                description: 'Data universal',
+                                description: 'Indeks CSV di dalam ZIP',
                             },
                         ] as const"
                         :key="format.value"
@@ -537,8 +621,10 @@ watch(
             </div>
 
             <div class="rounded-lg bg-slate-50 p-3 text-sm text-slate-600">
-                Export akan memuat seluruh data yang sesuai dengan filter aktif,
-                bukan hanya halaman yang sedang terlihat.
+                ZIP berisi indeks sesuai format yang dipilih, file dokumentasi
+                dan notulensi, serta tautan eksternal di indeks. Semua data yang
+                sesuai filter aktif akan disertakan, bukan hanya halaman yang
+                sedang terlihat.
             </div>
 
             <div
@@ -651,7 +737,7 @@ watch(
                             : downloadLoading
                               ? 'Menyiapkan file...'
                               : exportPreview
-                                ? `Download ${exportFormat.toUpperCase()}`
+                                ? `Download ZIP (${exportFormat.toUpperCase()})`
                                 : 'Tampilkan Preview'
                     }}
                 </AppButton>

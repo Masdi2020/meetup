@@ -38,6 +38,7 @@ class ExportBookingRequest extends FormRequest
     {
         return [
             'preview' => ['sometimes', 'boolean'],
+            'include_attachments' => ['sometimes', 'boolean'],
             'columns' => ['required', 'array', 'min:1'],
             'columns.*' => [
                 'required',
@@ -69,6 +70,7 @@ class ExportBookingRequest extends FormRequest
     {
         return $this->safe()->only([
             'preview',
+            'include_attachments',
             'columns',
             'statuses',
             'period',
