@@ -116,6 +116,15 @@ class Booking extends Model
     public function meetingMinutes(): HasOne
     {
         return $this->hasOne(BookingAttachment::class)
-            ->where('type', BookingAttachmentType::MeetingMinutes->value);
+            ->where('type', BookingAttachmentType::MeetingMinutes->value)
+            ->whereNull('url');
+    }
+
+    /** @return HasOne<BookingAttachment, $this> */
+    public function meetingMinutesLink(): HasOne
+    {
+        return $this->hasOne(BookingAttachment::class)
+            ->where('type', BookingAttachmentType::MeetingMinutes->value)
+            ->whereNotNull('url');
     }
 }

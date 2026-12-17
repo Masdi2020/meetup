@@ -79,7 +79,9 @@ const closeResultsModal = () => {
 
 const resultStatus = (booking: BookingHistory) => {
     const hasDocumentation = booking.documentations.length > 0;
-    const hasMinutes = booking.meeting_minutes !== null;
+    const hasMinutes =
+        booking.meeting_minutes !== null ||
+        booking.meeting_minutes_link !== null;
 
     if (hasDocumentation && hasMinutes) {
         return 'Lengkap';
@@ -283,7 +285,13 @@ const page = usePage<{ auth: Auth }>();
                                 >
                                     {{ item.documentations.length }} dokumentasi
                                     ·
-                                    {{ item.meeting_minutes ? 1 : 0 }} notulensi
+                                    {{
+                                        item.meeting_minutes ||
+                                        item.meeting_minutes_link
+                                            ? 1
+                                            : 0
+                                    }}
+                                    notulensi
                                 </p>
                             </td>
 
@@ -378,6 +386,9 @@ const page = usePage<{ auth: Auth }>();
                     }"
                     :documentations="selectedResultsBooking.documentations"
                     :meeting-minutes="selectedResultsBooking.meeting_minutes"
+                    :meeting-minutes-link="
+                        selectedResultsBooking.meeting_minutes_link
+                    "
                     :editable="selectedResultsBooking.results_available"
                     @busy="resultsBusy = $event"
                 />

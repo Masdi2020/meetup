@@ -25,7 +25,7 @@ function selectFiles(event: Event) {
 </script>
 
 <template>
-    <label class="block">
+    <label class="relative block">
         <input
             :id="id"
             :aria-label="label"

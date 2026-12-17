@@ -41,8 +41,9 @@ class AdminBookingQueryService
     {
         $bookings = $this->filteredBookings($search, $status, $roomId)
             ->with([
-                'documentations:id,booking_id,original_filename,path',
-                'meetingMinutes:id,booking_id,original_filename,path',
+                'documentations:id,booking_id,original_filename,path,url',
+                'meetingMinutes:id,booking_id,original_filename,path,url',
+                'meetingMinutesLink:id,booking_id,original_filename,path,url',
             ])
             ->latest()
             ->paginate(10)
@@ -63,12 +64,20 @@ class AdminBookingQueryService
                 'documentations' => $booking->documentations->map(fn ($attachment) => [
                     'id' => (int) $attachment->id,
                     'original_filename' => (string) $attachment->original_filename,
-                    'path' => (string) $attachment->path,
+                    'path' => $attachment->path,
+                    'url' => $attachment->url,
                 ])->values()->all(),
                 'meeting_minutes' => $booking->meetingMinutes ? [
                     'id' => (int) $booking->meetingMinutes->id,
                     'original_filename' => (string) $booking->meetingMinutes->original_filename,
-                    'path' => (string) $booking->meetingMinutes->path,
+                    'path' => $booking->meetingMinutes->path,
+                    'url' => $booking->meetingMinutes->url,
+                ] : null,
+                'meeting_minutes_link' => $booking->meetingMinutesLink ? [
+                    'id' => (int) $booking->meetingMinutesLink->id,
+                    'original_filename' => (string) $booking->meetingMinutesLink->original_filename,
+                    'path' => $booking->meetingMinutesLink->path,
+                    'url' => $booking->meetingMinutesLink->url,
                 ] : null,
             ]);
 

@@ -681,17 +681,10 @@ it('stores banner and documentation metadata through the shared attachment stora
     }
 })->with([false, true]);
 
-it('keeps the previous minutes when storing the replacement fails', function () {
+it('returns a server error and stores no minutes when file storage fails', function () {
     $disk = Storage::fake('local');
     $user = bookingUser();
     $booking = bookingRecord($user, bookingRoom(), 'FINISHED');
-    $path = 'booking-results/previous.pdf';
-    $disk->put($path, 'previous minutes');
-    $previous = $booking->attachments()->create([
-        'filename' => 'previous.pdf', 'original_filename' => 'previous.pdf', 'path' => $path,
-        'mime_type' => 'application/pdf', 'size' => 16, 'type' => BookingAttachmentType::MeetingMinutes,
-        'uploaded_by' => $user->id,
-    ]);
     $failedDisk = Mockery::mock(Filesystem::class);
     $failedDisk->shouldReceive('writeStream')->once()->andReturn(false);
     $failedDisk->shouldReceive('delete')->once()->andReturn(true);
@@ -701,9 +694,8 @@ it('keeps the previous minutes when storing the replacement fails', function () 
         'meeting_minutes' => UploadedFile::fake()->create('new.pdf', 1, 'application/pdf'),
     ])->assertStatus(500);
 
-    $this->assertNotSoftDeleted($previous);
-    $disk->assertExists($path);
-    expect($booking->attachments()->count())->toBe(1);
+    expect($booking->attachments()->count())->toBe(0);
+    expect($disk->allFiles())->toBe([]);
 });
 
 it('rejects meeting minutes larger than five megabytes', function () {
@@ -715,7 +707,7 @@ it('rejects meeting minutes larger than five megabytes', function () {
     ])->assertSessionHasErrors('meeting_minutes');
 });
 
-it('replaces minutes after the new file is stored', function () {
+it('requires deleting a minutes file before uploading its replacement', function () {
     Storage::fake('public');
     Storage::fake('local');
     $user = bookingUser();
@@ -729,6 +721,19 @@ it('replaces minutes after the new file is stored', function () {
     ]);
 
     $this->actingAs($user)->post(route('booking.results.meeting-minutes', $booking), [
+        'meeting_minutes' => UploadedFile::fake()->create('new.pdf', 5120, 'application/pdf'),
+    ])->assertSessionHasErrors([
+        'meeting_minutes' => 'Slot file notulensi sudah terisi. Hapus file yang tersimpan sebelum menambahkan lagi.',
+    ]);
+
+    $this->assertNotSoftDeleted($previous);
+    Storage::disk('local')->assertExists($path);
+    expect($booking->attachments()->count())->toBe(1);
+
+    $this->delete(route('booking.results.destroy', [$booking, $previous]))
+        ->assertRedirect();
+
+    $this->post(route('booking.results.meeting-minutes', $booking), [
         'meeting_minutes' => UploadedFile::fake()->create('new.pdf', 5120, 'application/pdf'),
     ])->assertRedirect()->assertSessionHasNoErrors();
 

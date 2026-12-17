@@ -423,6 +423,9 @@ function confirmFinish() {
                         }"
                         :documentations="detailBooking.documentations"
                         :meeting-minutes="detailBooking.meeting_minutes"
+                        :meeting-minutes-link="
+                            detailBooking.meeting_minutes_link
+                        "
                         :editable="detailBooking.status === 'finished'"
                         @busy="resultsBusy = $event"
                     />

@@ -2,10 +2,13 @@
 
 namespace App\Http\Requests;
 
-use Illuminate\Foundation\Http\FormRequest;
-
-class UploadMeetingMinutesRequest extends FormRequest
+class UploadMeetingMinutesRequest extends BookingResultLinkRequest
 {
+    protected function urlField(): string
+    {
+        return 'meeting_minutes_url';
+    }
+
     public function authorize(): bool
     {
         return true;
@@ -15,7 +18,8 @@ class UploadMeetingMinutesRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'meeting_minutes' => ['required', 'file', 'mimes:pdf,doc,docx', 'max:5120'],
+            'meeting_minutes' => ['required_without:meeting_minutes_url', 'nullable', 'file', 'mimes:pdf,doc,docx', 'max:5120'],
+            'meeting_minutes_url' => ['nullable', 'url:http,https', 'max:2048'],
         ];
     }
 }

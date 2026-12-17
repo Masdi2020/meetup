@@ -114,6 +114,38 @@ it('filters the entire history before pagination and retains the filter in page 
         ->where('histories.total', 13)->where('histories.current_page', 1)->where('filters.status', ''));
 });
 
+it('includes external result links in the booking history props', function () {
+    $owner = historyOwner('linked-results-owner');
+    $booking = historyBooking($owner, 'FINISHED', 'Linked results');
+    $documentationUrl = 'https://docs.example.test/meeting';
+    $minutesUrl = 'https://minutes.example.test/meeting';
+    $booking->attachments()->create([
+        'original_filename' => 'minutes.pdf',
+        'path' => 'booking-results/minutes.pdf',
+        'type' => 'meeting_minutes',
+        'uploaded_by' => $owner->id,
+    ]);
+    $booking->attachments()->create([
+        'original_filename' => 'docs.example.test',
+        'url' => $documentationUrl,
+        'type' => 'documentation',
+        'uploaded_by' => $owner->id,
+    ]);
+    $booking->attachments()->create([
+        'original_filename' => 'minutes.example.test',
+        'url' => $minutesUrl,
+        'type' => 'meeting_minutes',
+        'uploaded_by' => $owner->id,
+    ]);
+
+    $this->actingAs($owner)->get('/riwayat')
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('histories.data.0.documentations.0.url', $documentationUrl)
+            ->where('histories.data.0.meeting_minutes.original_filename', 'minutes.pdf')
+            ->where('histories.data.0.meeting_minutes_link.url', $minutesUrl));
+});
+
 it('validates history filters and page numbers', function (array $query, string $field) {
     $owner = historyOwner('invalid-history-owner');
     $this->actingAs($owner)->getJson('/riwayat?'.http_build_query($query))

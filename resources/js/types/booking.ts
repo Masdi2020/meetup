@@ -20,16 +20,18 @@ export interface BookingHistory {
     results_available: boolean;
     documentations: BookingResultAttachment[];
     meeting_minutes: BookingResultAttachment | null;
+    meeting_minutes_link: BookingResultAttachment | null;
 }
 
 export interface BookingResultFile {
     id: number;
     original_filename: string;
-    path: string;
+    path: string | null;
+    url: string | null;
 }
 
 export interface BookingResultAttachment extends BookingResultFile {
-    mime_type: string;
+    mime_type: string | null;
 }
 
 export interface HistoryStatusOption {

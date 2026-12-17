@@ -35,8 +35,9 @@ class BookingService
         return Booking::with([
             'room:id,name',
             'status:id,code,label',
-            'documentations:id,booking_id,original_filename,path,mime_type,size,type',
-            'meetingMinutes:id,booking_id,original_filename,path,mime_type,size,type',
+            'documentations:id,booking_id,original_filename,path,mime_type,size,type,url',
+            'meetingMinutes:id,booking_id,original_filename,path,mime_type,size,type,url',
+            'meetingMinutesLink:id,booking_id,original_filename,path,mime_type,size,type,url',
         ])->where('user_id', $userId)
             ->when($status !== '', fn ($query) => $query->whereHas('status', fn ($query) => $query->where('code', $status)))
             ->orderBy('created_at')->orderBy('id')
@@ -65,14 +66,23 @@ class BookingService
             'documentations' => $booking->documentations->map(fn ($attachment) => [
                 'id' => (int) $attachment->id,
                 'original_filename' => (string) $attachment->original_filename,
-                'path' => (string) $attachment->path,
-                'mime_type' => (string) $attachment->mime_type,
+                'path' => $attachment->path,
+                'mime_type' => $attachment->mime_type,
+                'url' => $attachment->url,
             ])->values()->all(),
             'meeting_minutes' => $booking->meetingMinutes ? [
                 'id' => (int) $booking->meetingMinutes->id,
                 'original_filename' => (string) $booking->meetingMinutes->original_filename,
-                'path' => (string) $booking->meetingMinutes->path,
-                'mime_type' => (string) $booking->meetingMinutes->mime_type,
+                'path' => $booking->meetingMinutes->path,
+                'mime_type' => $booking->meetingMinutes->mime_type,
+                'url' => $booking->meetingMinutes->url,
+            ] : null,
+            'meeting_minutes_link' => $booking->meetingMinutesLink ? [
+                'id' => (int) $booking->meetingMinutesLink->id,
+                'original_filename' => (string) $booking->meetingMinutesLink->original_filename,
+                'path' => $booking->meetingMinutesLink->path,
+                'mime_type' => $booking->meetingMinutesLink->mime_type,
+                'url' => $booking->meetingMinutesLink->url,
             ] : null,
         ];
     }

@@ -2,10 +2,13 @@
 
 namespace App\Http\Requests;
 
-use Illuminate\Foundation\Http\FormRequest;
-
-class UploadBookingDocumentationRequest extends FormRequest
+class UploadBookingDocumentationRequest extends BookingResultLinkRequest
 {
+    protected function urlField(): string
+    {
+        return 'documentation_url';
+    }
+
     public function authorize(): bool
     {
         return true;
@@ -15,8 +18,11 @@ class UploadBookingDocumentationRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'documentation' => ['required', 'array', 'min:1', 'max:10'],
+            'documentation' => $this->filled('documentation_url')
+                ? ['nullable', 'array', 'max:3']
+                : ['required', 'array', 'min:1', 'max:3'],
             'documentation.*' => ['required', 'file', 'image', 'mimes:jpg,jpeg,png', 'max:5120'],
+            'documentation_url' => ['nullable', 'url:http,https', 'max:2048'],
         ];
     }
 }

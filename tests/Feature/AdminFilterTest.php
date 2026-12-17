@@ -185,6 +185,50 @@ it('filters bookings by search status and room on the server', function () {
             ->where('filters.room', (string) $secondRoom->id));
 });
 
+it('includes external result links in the admin booking props', function () {
+    $admin = filterUser('Admin', 'linked-results-admin', 'admin');
+    $room = filterRoom('Ruang Tautan');
+    $owner = filterUser('Pemilik', 'linked-results-owner', 'user');
+    $status = BookingStatus::create(['code' => 'FINISHED', 'label' => 'Finished']);
+    $booking = Booking::create([
+        'room_id' => $room->id,
+        'user_id' => $owner->id,
+        'date' => '2026-09-03',
+        'start_time' => '09:00',
+        'end_time' => '10:00',
+        'title' => 'Meeting with links',
+        'participants_count' => 5,
+        'status_id' => $status->id,
+    ]);
+    $documentationUrl = 'https://docs.example.test/meeting';
+    $minutesUrl = 'https://minutes.example.test/meeting';
+    $booking->attachments()->create([
+        'original_filename' => 'minutes.pdf',
+        'path' => 'booking-results/minutes.pdf',
+        'type' => 'meeting_minutes',
+        'uploaded_by' => $owner->id,
+    ]);
+    $booking->attachments()->create([
+        'original_filename' => 'docs.example.test',
+        'url' => $documentationUrl,
+        'type' => 'documentation',
+        'uploaded_by' => $owner->id,
+    ]);
+    $booking->attachments()->create([
+        'original_filename' => 'minutes.example.test',
+        'url' => $minutesUrl,
+        'type' => 'meeting_minutes',
+        'uploaded_by' => $owner->id,
+    ]);
+
+    $this->actingAs($admin)->get('/admin/bookings')
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('bookings.data.0.documentations.0.url', $documentationUrl)
+            ->where('bookings.data.0.meeting_minutes.original_filename', 'minutes.pdf')
+            ->where('bookings.data.0.meeting_minutes_link.url', $minutesUrl));
+});
+
 it('loads booking statuses and their counts in a fixed number of queries', function (int $bookingCount) {
     $admin = filterUser('Admin', 'status-admin', 'admin');
     $room = filterRoom('Ruang Status');

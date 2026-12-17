@@ -24,19 +24,28 @@ function cancel() {
         emit('close');
     }
 }
+
+function handleCancel(event: Event) {
+    if (event.target !== dialog.value) {
+        return;
+    }
+
+    event.preventDefault();
+    cancel();
+}
 </script>
 
 <template>
     <Teleport to="body">
         <dialog
             ref="dialog"
-            class="modal-frame fixed inset-y-0 right-0 m-0 h-dvh max-h-none w-auto max-w-none items-center justify-center bg-transparent p-4 transition-[left] duration-200 backdrop:bg-slate-950/40 open:flex"
+            class="modal-frame fixed inset-y-0 right-0 m-0 h-dvh max-h-none w-auto max-w-none items-center justify-center overflow-hidden bg-transparent p-4 transition-[left] duration-200 backdrop:bg-slate-950/40 open:flex"
             :style="{ left: sidebarOffset }"
             :aria-label="title"
-            @cancel.prevent="cancel"
+            @cancel="handleCancel"
         >
             <section
-                class="mobile-sheet ui-card-body flex max-h-[calc(100dvh-2rem)] w-full min-w-0 flex-col rounded-xl bg-white shadow-xl"
+                class="mobile-sheet ui-card-body flex max-h-[calc(100dvh-2rem)] min-h-0 w-full min-w-0 flex-col overflow-hidden rounded-xl bg-white shadow-xl"
                 :class="{
                     'max-w-md': maxWidth === 'md',
                     'max-w-lg': maxWidth === 'lg',
@@ -62,7 +71,9 @@ function cancel() {
                     </button>
                 </header>
 
-                <div class="min-h-0 min-w-0 overflow-y-auto overscroll-contain">
+                <div
+                    class="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain"
+                >
                     <slot />
                 </div>
                 <footer
