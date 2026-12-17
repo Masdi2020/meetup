@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Admin\ExportBookingArchiveRequest;
 use App\Http\Requests\Admin\ExportBookingRequest;
 use App\Http\Requests\Admin\RejectBookingRequest;
 use App\Http\Requests\UpdateBookingRequest;
@@ -14,6 +15,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class AdminBookingController extends Controller
 {
@@ -45,6 +47,25 @@ class AdminBookingController extends Controller
             $request->statusFilter(),
             $request->roomId(),
         ));
+    }
+
+    public function exportArchive(ExportBookingArchiveRequest $request): BinaryFileResponse
+    {
+        $archivePath = $this->bookingQueries->createArchive(
+            $request->exportOptions(),
+            $request->searchTerm(),
+            $request->statusFilter(),
+            $request->roomId(),
+            $request->bookingIndexFile(),
+            $request->attachmentIndexFile(),
+            $request->exportFormat(),
+        );
+
+        return response()
+            ->download($archivePath, 'peminjaman-'.now()->format('Y-m-d').'.zip', [
+                'Content-Type' => 'application/zip',
+            ])
+            ->deleteFileAfterSend();
     }
 
     public function approve(Request $request, Booking $booking): RedirectResponse

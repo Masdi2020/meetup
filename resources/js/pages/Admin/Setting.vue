@@ -18,6 +18,11 @@ const page = usePage<{ name: string }>();
 
 function save() {
     form.put(update.url(), {
+        onError: (errors) => {
+            document
+                .getElementById(errors.appName ? 'app-name' : 'session-timeout')
+                ?.focus();
+        },
         onSuccess: () => {
             page.props.name = form.appName;
             document.title = form.appName;
@@ -27,7 +32,7 @@ function save() {
 </script>
 
 <template>
-    <div class="app-page">
+    <form class="app-page max-w-(--ui-form-width)" @submit.prevent="save">
         <PageHeader
             title="Pengaturan"
             description="Konfigurasi aplikasi peminjaman ruangan."
@@ -44,15 +49,16 @@ function save() {
                 <FormField
                     label="Nama Aplikasi"
                     for-id="app-name"
+                    :error="form.errors.appName"
                     appearance="admin"
                     ><AppInput
                         id="app-name"
+                        :aria-invalid="!!form.errors.appName"
+                        :aria-describedby="
+                            form.errors.appName ? 'app-name-error' : undefined
+                        "
                         v-model="form.appName"
                         appearance="admin"
-                /></FormField>
-
-                <FormField label="Logo" for-id="app-logo" appearance="admin"
-                    ><input id="app-logo" type="file" class="ui-control"
                 /></FormField>
             </div>
         </div>
@@ -68,9 +74,17 @@ function save() {
                 <FormField
                     label="Batas Waktu Sesi (Menit)"
                     for-id="session-timeout"
+                    :error="form.errors.sessionTimeout"
+                    hint="Masukkan 1 hingga 43.200 menit."
                     appearance="admin"
                     ><AppInput
                         id="session-timeout"
+                        :aria-invalid="!!form.errors.sessionTimeout"
+                        :aria-describedby="
+                            form.errors.sessionTimeout
+                                ? 'session-timeout-error'
+                                : 'session-timeout-hint'
+                        "
                         v-model="form.sessionTimeout"
                         type="number"
                         appearance="admin"
@@ -79,9 +93,9 @@ function save() {
         </div>
 
         <div class="flex justify-end">
-            <AppButton @click="save" variant="primary" size="lg">
-                Simpan Perubahan
+            <AppButton type="submit" :disabled="form.processing" size="lg">
+                {{ form.processing ? 'Menyimpan…' : 'Simpan perubahan' }}
             </AppButton>
         </div>
-    </div>
+    </form>
 </template>

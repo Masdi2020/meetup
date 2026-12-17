@@ -18,8 +18,21 @@ withDefaults(
             {{ label }}<span v-if="required" aria-hidden="true"> *</span>
         </label>
         <slot />
-        <p v-if="error" class="form-field__error">{{ error }}</p>
-        <p v-else-if="hint" class="form-field__hint">{{ hint }}</p>
+        <p
+            v-if="error"
+            :id="forId ? forId + '-error' : undefined"
+            role="alert"
+            class="form-field__error"
+        >
+            {{ error }}
+        </p>
+        <p
+            v-else-if="hint"
+            :id="forId ? forId + '-hint' : undefined"
+            class="form-field__hint"
+        >
+            {{ hint }}
+        </p>
     </div>
 </template>
 
@@ -43,7 +56,7 @@ withDefaults(
 }
 .form-field__label span,
 .form-field__error {
-    color: #dc2626;
+    color: var(--ui-danger);
 }
 .form-field__error,
 .form-field__hint {
@@ -51,6 +64,6 @@ withDefaults(
     font-size: 13px;
 }
 .form-field__hint {
-    color: #6b7280;
+    color: var(--ui-muted);
 }
 </style>

@@ -149,11 +149,16 @@ fflush(STDOUT);
 fgets(STDIN);
 if ($argv[4] === 'minutes') {
     $file = Illuminate\Http\UploadedFile::fake()->create('minutes.pdf', 10, 'application/pdf');
-    $app->make(App\Services\BookingResultService::class)->replaceMeetingMinutes($booking, $user, $file);
+    try {
+        $app->make(App\Services\BookingResultService::class)->uploadMeetingMinutes($booking, $user, $file);
+        echo "SAVED\n";
+    } catch (Illuminate\Validation\ValidationException $exception) {
+        echo "REJECTED\n";
+    }
 } else {
     $app->make(App\Services\RoomService::class)->toggleAvailability($room, $user->id);
+    echo "SAVED\n";
 }
-echo "SAVED\n";
 WORKER;
 
         for ($index = 0; $index < 2; $index++) {
@@ -169,17 +174,21 @@ WORKER;
             $input->close();
         }
 
+        $outputs = [];
         foreach ($workers as [$worker]) {
             $worker->wait();
             expect($worker->isSuccessful())->toBeTrue($worker->getErrorOutput());
-            expect($worker->getOutput())->toContain('SAVED');
+            $outputs[] = $worker->getOutput();
         }
 
         if ($operation === 'minutes') {
             expect($booking->attachments()->where('type', 'meeting_minutes')->count())->toBe(1);
+            expect(count(array_filter($outputs, fn (string $output): bool => str_contains($output, 'SAVED'))))->toBe(1)
+                ->and(count(array_filter($outputs, fn (string $output): bool => str_contains($output, 'REJECTED'))))->toBe(1);
             $disk = Storage::build(['driver' => 'local', 'root' => $storage]);
             expect($disk->allFiles())->toBe([$booking->fresh()->meetingMinutes->path]);
         } else {
+            expect($outputs)->each->toContain('SAVED');
             expect($room->fresh()->is_available)->toBeTrue();
             $audits = Audit::where('action', 'availability_changed')->orderBy('id')->get();
             expect($audits)->toHaveCount(2);

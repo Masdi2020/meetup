@@ -26,3 +26,11 @@ yarn-error.log
 /.nova
 /.vscode
 /.zed
+/screenshots
+/.agents
+/.codex
+AGENTS.md
+FULL_AUDIT.md
+MASTER.md
+REFACTOR_PLAN.md
+skills-lock.json

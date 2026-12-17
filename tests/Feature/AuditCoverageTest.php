@@ -197,3 +197,19 @@ it('applies both room toggles from stale models and audits their actual values',
         ->and($audits[1]->old_values['is_available'])->toBeFalse()
         ->and($audits[1]->new_values['is_available'])->toBeTrue();
 });
+
+it('updates only the submitted room fields and clears facilities only when explicitly requested', function () {
+    $room = Room::create(['name' => 'Rapat', 'capacity' => 10, 'location' => 'Lantai 2', 'is_available' => false]);
+    $facility = Facility::create(['name' => 'AC']);
+    $room->facilities()->attach($facility);
+    $url = "/admin/rooms/{$room->id}";
+
+    $this->actingAs(auditAdmin())->patch($url, ['capacity' => 14])->assertSessionHasNoErrors();
+    $this->assertDatabaseHas('rooms', ['id' => $room->id, 'capacity' => 14, 'name' => 'Rapat', 'location' => 'Lantai 2', 'is_available' => false]);
+    expect($room->facilities()->firstOrFail()->id)->toBe($facility->id);
+
+    $this->patch($url, ['capacity' => 0])->assertSessionHasErrors('capacity');
+    $this->patch($url, ['facilities' => []])->assertSessionHasNoErrors();
+    expect($room->facilities()->count())->toBe(0)
+        ->and($room->fresh()->capacity)->toBe(14);
+});

@@ -56,9 +56,13 @@ export interface AdminBooking {
     processed_notes?: string;
     documentations: BookingResultFile[];
     meeting_minutes: BookingResultFile | null;
+    meeting_minutes_link: BookingResultFile | null;
 }
 
 export interface Pagination<T> {
+    total?: number;
+    from?: number | null;
+    to?: number | null;
     data: T[];
     current_page: number;
     last_page: number;

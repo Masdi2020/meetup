@@ -3,6 +3,7 @@ import { Upload } from '@lucide/vue';
 
 defineProps<{
     id?: string;
+    invalid?: boolean;
     label: string;
     hint: string;
     accept: string;
@@ -24,10 +25,12 @@ function selectFiles(event: Event) {
 </script>
 
 <template>
-    <label class="block">
+    <label class="relative block">
         <input
             :id="id"
             :aria-label="label"
+            :aria-invalid="invalid"
+            :aria-describedby="invalid && id ? id + '-error' : undefined"
             type="file"
             :accept="accept"
             :multiple="multiple"

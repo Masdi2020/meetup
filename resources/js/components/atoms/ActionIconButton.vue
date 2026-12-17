@@ -42,21 +42,21 @@ const actions: Record<
     edit: {
         icon: Pencil,
         label: 'Edit',
-        classes: 'bg-amber-500 text-white hover:bg-amber-600',
+        classes: 'bg-amber-100 text-amber-900 hover:bg-amber-200',
     },
     approve: {
         icon: CalendarCheck,
-        label: 'Approve',
+        label: 'Setujui',
         classes: 'bg-green-600 text-white hover:bg-green-700',
     },
     cancel: {
         icon: CalendarOff,
-        label: 'Cancel',
+        label: 'Batalkan',
         classes: 'bg-red-600 text-white hover:bg-red-700',
     },
     reject: {
         icon: CalendarX,
-        label: 'Reject',
+        label: 'Tolak',
         classes: 'bg-red-600 text-white hover:bg-red-700',
     },
     delete: {
@@ -93,12 +93,8 @@ const actions: Record<
         :aria-label="props.label ?? actions[action].label"
         :title="props.label ?? actions[action].label"
         :class="actions[action].classes"
-        class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md transition focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+        class="inline-flex size-9 shrink-0 items-center justify-center rounded-md transition focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
     >
-        <component
-            :is="actions[action].icon"
-            class="h-3.5 w-3.5"
-            aria-hidden="true"
-        />
+        <component :is="actions[action].icon" :size="18" aria-hidden="true" />
     </button>
 </template>

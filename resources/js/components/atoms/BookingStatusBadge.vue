@@ -1,20 +1,18 @@
 <script setup lang="ts">
-import { computed } from 'vue';
-import { eventStatusLabels } from '@/lib/eventStatusLabels';
+import { bookingStatusLabel } from '@/lib/eventStatusLabels';
 import type {
     BookingStatus,
     BookingStatusCode,
     BookingHistoryStatus,
 } from '@/types/booking';
 
-const props = withDefaults(
+withDefaults(
     defineProps<{
         status: BookingStatus | BookingStatusCode | BookingHistoryStatus;
         appearance?: 'default' | 'calendar';
     }>(),
     { appearance: 'default' },
 );
-const code = computed(() => props.status.toUpperCase() as BookingStatusCode);
 </script>
 
 <template>
@@ -25,7 +23,7 @@ const code = computed(() => props.status.toUpperCase() as BookingStatusCode);
             `booking-status--${appearance}`,
         ]"
     >
-        {{ appearance === 'calendar' ? eventStatusLabels[code] : status }}
+        {{ bookingStatusLabel(status) }}
     </span>
 </template>
 
@@ -66,14 +64,5 @@ const code = computed(() => props.status.toUpperCase() as BookingStatusCode);
     font-size: 10px;
     font-weight: 700;
     line-height: 1.2;
-}
-.booking-status--calendar.booking-status--finished {
-    background: #e2e8f0;
-    color: #334155;
-}
-.booking-status--calendar.booking-status--pending {
-    border: 1px dashed #7e22ce;
-    background: #f3e8ff;
-    color: #7e22ce;
 }
 </style>

@@ -1,6 +1,6 @@
 import { router } from '@inertiajs/vue3';
 import { watchDebounced } from '@vueuse/core';
-import { watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 import type { WatchSource } from 'vue';
 
 type FilterValue = string | number | null | undefined;
@@ -29,10 +29,18 @@ function cleanQuery(query: FilterQuery): Record<string, string | number> {
 }
 
 export function useAdminFilters(path: string, options: AdminFilterOptions) {
+    const pendingVisits = ref(0);
+    const loading = computed(() => pendingVisits.value > 0);
     let lastFilterKey = JSON.stringify(cleanQuery(options.query()));
 
     function visit(query: Record<string, string | number>) {
         router.get(path, query, {
+            onStart: () => {
+                pendingVisits.value++;
+            },
+            onFinish: () => {
+                pendingVisits.value--;
+            },
             preserveState: true,
             preserveScroll: true,
             replace: true,
@@ -57,7 +65,9 @@ export function useAdminFilters(path: string, options: AdminFilterOptions) {
     }
 
     function goToPage(page: number) {
-        visit(cleanQuery({ ...options.query(), page }));
+        if (!loading.value) {
+            visit(cleanQuery({ ...options.query(), page }));
+        }
     }
 
     if (options.debouncedSources?.length) {
@@ -75,5 +85,6 @@ export function useAdminFilters(path: string, options: AdminFilterOptions) {
         applyFilters,
         resetFilters,
         goToPage,
+        loading,
     };
 }

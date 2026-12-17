@@ -22,20 +22,22 @@ class BookingResultController extends Controller
         $this->results->uploadDocumentation(
             $booking,
             $request->user(),
-            $request->validated('documentation'),
+            $request->validated('documentation', []),
+            $request->validated('documentation_url'),
         );
 
-        return back()->with('success', 'Dokumentasi rapat berhasil diunggah.');
+        return back()->with('success', 'Dokumentasi rapat berhasil disimpan.');
     }
 
     public function storeMeetingMinutes(
         UploadMeetingMinutesRequest $request,
         Booking $booking,
     ): RedirectResponse {
-        $this->results->replaceMeetingMinutes(
+        $this->results->uploadMeetingMinutes(
             $booking,
             $request->user(),
             $request->validated('meeting_minutes'),
+            $request->validated('meeting_minutes_url'),
         );
 
         return back()->with('success', 'Notulensi rapat berhasil disimpan.');

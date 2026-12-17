@@ -17,7 +17,7 @@ const emit = defineEmits<{ detail: [room: RoomDetails] }>();
             <span>Pilih Ruangan</span>
             <button
                 type="button"
-                class="text-sm font-medium text-blue-600 hover:text-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+                class="min-h-11 text-sm font-medium text-blue-600 hover:text-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
                 :disabled="!rooms.length"
                 @click="
                     selectedRoomIds =
@@ -40,7 +40,7 @@ const emit = defineEmits<{ detail: [room: RoomDetails] }>();
                 class="room-option room-option--filter"
             >
                 <label
-                    class="flex min-w-0 flex-1 cursor-pointer items-center gap-3"
+                    class="flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-3"
                 >
                     <input
                         v-model="selectedRoomIds"
@@ -51,14 +51,14 @@ const emit = defineEmits<{ detail: [room: RoomDetails] }>();
                         <span class="block font-medium text-slate-900">{{
                             room.name
                         }}</span>
-                        <span class="block text-xs text-slate-500">
+                        <span class="block text-xs text-slate-600">
                             {{ room.capacity }} orang · {{ room.location }}
                         </span>
                     </span>
                 </label>
                 <button
                     type="button"
-                    class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-blue-600"
+                    class="inline-flex size-11 shrink-0 items-center justify-center rounded-md text-slate-600 hover:bg-slate-100 hover:text-blue-600"
                     :aria-label="`Lihat detail ${room.name}`"
                     :title="`Lihat detail ${room.name}`"
                     @click="emit('detail', room)"

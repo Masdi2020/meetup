@@ -3,12 +3,18 @@ import { router } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
 import {
     ActionIconButton,
+    AddButton,
     AppButton,
     AppSelect,
     AppTextarea,
     BookingStatusBadge,
 } from '@/components/atoms';
-import { FormField, PageHeader, StatCard } from '@/components/molecules';
+import {
+    FormField,
+    PageHeader,
+    PagePagination,
+    StatCard,
+} from '@/components/molecules';
 import {
     AdminBookingCreateModal,
     AdminBookingExportModal,
@@ -23,6 +29,7 @@ import { useAdminFilters } from '@/composables/admin/useAdminFilters';
 import { useBookingPageUpdates } from '@/composables/useBookingUpdates';
 import { useModalManager } from '@/composables/useModal';
 import type { BookingExportOptions } from '@/lib/bookingExport';
+import { bookingStatusLabel } from '@/lib/eventStatusLabels';
 import {
     index,
     update,
@@ -68,20 +75,23 @@ const search = ref(props.filters?.search ?? '');
 useBookingPageUpdates(['bookings', 'stats']);
 const statusFilter = ref(props.filters?.status ?? '');
 const roomFilter = ref(props.filters?.room ?? '');
-const { applyFilters, resetFilters, goToPage } = useAdminFilters(index.url(), {
-    debouncedSources: [search],
-    instantSources: [statusFilter, roomFilter],
-    query: () => ({
-        search: search.value,
-        status: statusFilter.value,
-        room: roomFilter.value,
-    }),
-    reset: () => {
-        search.value = '';
-        statusFilter.value = '';
-        roomFilter.value = '';
+const { applyFilters, resetFilters, goToPage, loading } = useAdminFilters(
+    index.url(),
+    {
+        debouncedSources: [search],
+        instantSources: [statusFilter, roomFilter],
+        query: () => ({
+            search: search.value,
+            status: statusFilter.value,
+            room: roomFilter.value,
+        }),
+        reset: () => {
+            search.value = '';
+            statusFilter.value = '';
+            roomFilter.value = '';
+        },
     },
-});
+);
 
 const showAddBookingModal = computed(() => isModalOpen('add'));
 const { openModal, closeModal, isModalOpen } = useModalManager<
@@ -287,10 +297,11 @@ function confirmFinish() {
 <template>
     <div class="app-page">
         <PageHeader
+            class="booking-header"
             title="Peminjaman"
             description="Kelola seluruh peminjaman ruangan."
         >
-            <div class="flex flex-wrap gap-3">
+            <div class="flex shrink-0 gap-3">
                 <AppButton
                     type="button"
                     variant="outline"
@@ -299,13 +310,13 @@ function confirmFinish() {
                 >
                     Ekspor Data
                 </AppButton>
-                <AppButton
-                    variant="primary"
+                <AddButton
+                    label="Peminjaman"
+                    :show-verb="false"
+                    aria-haspopup="dialog"
                     size="sm"
                     @click="openModal('add')"
-                >
-                    Tambah Peminjaman
-                </AppButton>
+                />
             </div>
         </PageHeader>
 
@@ -339,7 +350,7 @@ function confirmFinish() {
             max-width="3xl"
             @close="closeDetailModal"
         >
-            <div class="grid gap-field md:grid-cols-2">
+            <div class="grid grid-cols-2 gap-field wrap-anywhere">
                 <div>
                     <p class="text-sm text-gray-500">ID Booking</p>
                     <p class="mt-1 font-medium">{{ detailBooking?.id }}</p>
@@ -347,23 +358,20 @@ function confirmFinish() {
                 <div>
                     <p class="text-sm text-gray-500">Status</p>
                     <p class="mt-1 font-medium capitalize">
-                        {{ detailBooking?.status }}
-                    </p>
-                </div>
-                <div>
-                    <p class="text-sm text-gray-500">Peminjam</p>
-                    <p class="mt-1 font-medium">
-                        {{ detailBooking?.borrower }}
+                        <BookingStatusBadge
+                            v-if="detailBooking"
+                            :status="detailBooking.status"
+                        />
                     </p>
                 </div>
                 <div>
                     <p class="text-sm text-gray-500">Ruangan</p>
                     <p class="mt-1 font-medium">{{ detailBooking?.room }}</p>
                 </div>
-                <div class="md:col-span-2">
-                    <p class="text-sm text-gray-500">Kegiatan</p>
+                <div>
+                    <p class="text-sm text-gray-500">Jumlah Peserta</p>
                     <p class="mt-1 font-medium">
-                        {{ detailBooking?.activity }}
+                        {{ detailBooking?.participants }} orang
                     </p>
                 </div>
                 <div>
@@ -376,19 +384,31 @@ function confirmFinish() {
                         {{ detailBooking?.start }} - {{ detailBooking?.end }}
                     </p>
                 </div>
-                <div>
+                <div class="col-span-2">
+                    <p class="text-sm text-gray-500">Peminjam</p>
+                    <p class="mt-1 font-medium">
+                        {{ detailBooking?.borrower }}
+                    </p>
+                </div>
+                <div class="col-span-2">
+                    <p class="text-sm text-gray-500">Kegiatan</p>
+                    <p class="mt-1 font-medium">
+                        {{ detailBooking?.activity }}
+                    </p>
+                </div>
+                <div class="col-span-2">
                     <p class="text-sm text-gray-500">Catatan/Request</p>
                     <p class="mt-1 font-medium">
                         {{ detailBooking?.request || '-' }}
                     </p>
                 </div>
-                <div v-if="detailBooking?.processed_notes">
+                <div v-if="detailBooking?.processed_notes" class="col-span-2">
                     <p class="text-sm text-gray-500">Processed Note</p>
                     <p class="mt-1 font-medium">
                         {{ detailBooking.processed_notes }}
                     </p>
                 </div>
-                <div class="md:col-span-2">
+                <div class="col-span-2">
                     <p class="text-sm text-gray-500">Hasil Rapat</p>
                     <BookingResults
                         v-if="detailBooking"
@@ -403,6 +423,9 @@ function confirmFinish() {
                         }"
                         :documentations="detailBooking.documentations"
                         :meeting-minutes="detailBooking.meeting_minutes"
+                        :meeting-minutes-link="
+                            detailBooking.meeting_minutes_link
+                        "
                         :editable="detailBooking.status === 'finished'"
                         @busy="resultsBusy = $event"
                     />
@@ -413,7 +436,7 @@ function confirmFinish() {
         <ConfirmModal
             v-if="showApproveModal"
             title="Setujui Booking"
-            :message="`Booking ID ${selectedBookingId} akan langsung ditandai sebagai Approved dan tercatat sebagai diproses.`"
+            :message="`Booking ID ${selectedBookingId} akan langsung disetujui.`"
             confirm-label="Setujui"
             tone="primary"
             @close="closeApproveModal"
@@ -459,29 +482,57 @@ function confirmFinish() {
         <ConfirmModal
             v-if="showFinishModal"
             title="Akhiri Peminjaman"
-            :message="`Peminjaman ID ${selectedBookingId} akan langsung ditandai sebagai Finished.`"
+            :message="`Peminjaman ID ${selectedBookingId} akan langsung ditandai selesai.`"
             confirm-label="Akhiri Sekarang"
             tone="primary"
             @close="closeFinishModal"
             @confirm="confirmFinish"
         />
 
-        <div class="stats-grid">
+        <section
+            class="booking-summary ui-card px-4 py-3"
+            aria-label="Ringkasan peminjaman"
+        >
+            <div class="flex items-center justify-between gap-3">
+                <span class="font-semibold text-amber-800"
+                    >Menunggu persetujuan</span
+                >
+                <strong
+                    class="rounded-lg bg-amber-100 px-3 py-1 text-xl text-amber-900"
+                    >{{ stats?.pending ?? 0 }}</strong
+                >
+            </div>
+            <div
+                class="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-slate-600"
+            >
+                <span
+                    >Total <b>{{ stats?.total ?? 0 }}</b></span
+                >
+                <span
+                    >Disetujui <b>{{ stats?.approved ?? 0 }}</b></span
+                >
+                <span
+                    >Selesai <b>{{ stats?.finished ?? 0 }}</b></span
+                >
+            </div>
+        </section>
+        <div class="stats-grid booking-stats">
             <StatCard label="Total" :value="stats?.total" />
-            <StatCard label="Pending" :value="stats?.pending" tone="warning" />
+            <StatCard label="Menunggu" :value="stats?.pending" tone="warning" />
             <StatCard
-                label="Approved"
+                label="Disetujui"
                 :value="stats?.approved"
                 tone="success"
             />
-            <StatCard label="Finished" :value="stats?.finished" />
+            <StatCard label="Selesai" :value="stats?.finished" />
         </div>
         <!-- Filter -->
 
         <AdminSearchPanel
             v-model="search"
-            placeholder="Cari booking..."
+            placeholder="Cari peminjaman…"
             :filter-columns="2"
+            :filters-active="Boolean(statusFilter || roomFilter)"
             @search="applyFilters"
             @reset="resetFilters"
         >
@@ -497,7 +548,7 @@ function confirmFinish() {
                         :key="status.code"
                         :value="status.code"
                     >
-                        {{ status.label }}
+                        {{ bookingStatusLabel(status.code) }}
                     </option>
                 </AppSelect>
 
@@ -520,7 +571,18 @@ function confirmFinish() {
 
         <!-- Table -->
 
-        <div class="ui-card overflow-x-auto">
+        <p
+            v-if="!bookings.data.length"
+            class="ui-card empty-state"
+            role="status"
+        >
+            {{
+                search || statusFilter || roomFilter
+                    ? 'Tidak ada peminjaman yang cocok. Ubah pencarian atau filter.'
+                    : 'Belum ada pengajuan peminjaman.'
+            }}
+        </p>
+        <div v-else class="booking-list ui-card overflow-x-auto">
             <table class="w-full min-w-[1050px]">
                 <thead class="bg-gray-100">
                     <tr class="text-left text-sm">
@@ -538,25 +600,35 @@ function confirmFinish() {
                     <tr
                         v-for="booking in bookings?.data"
                         :key="booking.id"
-                        class="border-t hover:bg-gray-50"
+                        class="booking-row border-t hover:bg-gray-50"
                     >
-                        <td class="px-5 py-4 font-medium">
+                        <td class="booking-id px-5 py-4 font-medium">
                             {{ booking.id }}
                         </td>
 
-                        <td class="px-5 py-4">
+                        <td class="booking-borrower px-5 py-4">
                             {{ booking.borrower }}
                         </td>
 
-                        <td class="px-5 py-4">
+                        <td class="booking-room px-5 py-4">
                             {{ booking.room }}
                         </td>
 
-                        <td class="px-5 py-4">
-                            {{ booking.activity }}
+                        <td class="booking-activity px-5 py-4">
+                            <span class="desktop-activity">{{
+                                booking.activity
+                            }}</span>
+                            <button
+                                type="button"
+                                class="card-detail text-left font-semibold text-slate-900"
+                                :aria-label="`Detail peminjaman ${booking.activity}`"
+                                @click="openDetailModal(booking)"
+                            >
+                                {{ booking.activity }}
+                            </button>
                         </td>
 
-                        <td class="px-5 py-4">
+                        <td class="booking-schedule px-5 py-4">
                             {{ booking.date }}
 
                             <div class="text-xs text-gray-500">
@@ -564,11 +636,11 @@ function confirmFinish() {
                             </div>
                         </td>
 
-                        <td class="px-5 py-4">
+                        <td class="booking-status px-5 py-4">
                             <BookingStatusBadge :status="booking.status" />
                         </td>
 
-                        <td class="px-5 py-4">
+                        <td class="booking-actions px-5 py-4">
                             <div class="flex flex-wrap justify-end gap-2">
                                 <ActionIconButton
                                     action="detail"
@@ -618,37 +690,19 @@ function confirmFinish() {
 
         <!-- Pagination -->
 
-        <div
-            v-if="bookings.last_page > 1"
-            class="flex flex-wrap items-center justify-center gap-2 border-t p-4"
-        >
-            <button
-                type="button"
-                class="rounded-lg border px-3 py-2 text-sm transition disabled:cursor-not-allowed disabled:opacity-50"
-                :class="bookings.current_page === 1 ? '' : 'hover:bg-gray-100'"
-                :disabled="bookings?.current_page === 1"
-                @click="goToPage(bookings.current_page - 1)"
-            >
-                Sebelumnya
-            </button>
-
-            <button
-                type="button"
-                class="rounded-lg border px-3 py-2 text-sm transition disabled:cursor-not-allowed disabled:opacity-50"
-                :class="
-                    bookings.current_page === bookings.last_page
-                        ? ''
-                        : 'hover:bg-gray-100'
-                "
-                :disabled="bookings.current_page === bookings.last_page"
-                @click="goToPage(bookings.current_page + 1)"
-            >
-                Berikutnya
-            </button>
-        </div>
+        <PagePagination
+            label="Halaman peminjaman"
+            :current-page="bookings.current_page"
+            :last-page="bookings.last_page"
+            :total="bookings.total"
+            :from="bookings.from"
+            :to="bookings.to"
+            :loading="loading"
+            @navigate="goToPage"
+        />
         <ConfirmModal
             v-if="bookingToCancel"
-            title="Batalkan Booking Approved"
+            title="Batalkan peminjaman yang disetujui"
             :message="`Booking ID ${bookingToCancel.id} milik ${bookingToCancel.borrower} akan dibatalkan.`"
             confirm-label="Batalkan Booking"
             :processing="isCancellingBooking"
@@ -665,3 +719,95 @@ function confirmFinish() {
         />
     </div>
 </template>
+
+<style scoped>
+@media (width > 768px) {
+    .booking-header {
+        flex-wrap: nowrap;
+        align-items: flex-start;
+    }
+}
+
+.card-detail,
+.booking-summary {
+    display: none;
+}
+@media (max-width: 768px) {
+    .booking-summary,
+    .card-detail {
+        display: block;
+    }
+    .booking-stats,
+    .booking-list thead,
+    .booking-id,
+    .booking-borrower,
+    .desktop-activity {
+        display: none;
+    }
+    .booking-list {
+        overflow: visible;
+        border: 0;
+        background: transparent;
+        box-shadow: none;
+    }
+    .booking-list table,
+    .booking-list tbody {
+        display: block;
+        width: 100%;
+        min-width: 0;
+    }
+    .booking-list tbody {
+        display: grid;
+        gap: 12px;
+    }
+    .booking-row {
+        position: relative;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-areas: 'activity status' 'room room' 'schedule schedule' 'actions actions';
+        align-items: start;
+        gap: 4px 8px;
+        padding: 16px;
+        border: 1px solid var(--ui-border);
+        border-radius: var(--ui-card-radius);
+        background: var(--ui-surface);
+        overflow-wrap: anywhere;
+    }
+    .booking-row td {
+        padding: 0;
+    }
+    .booking-activity {
+        grid-area: activity;
+    }
+    .booking-room {
+        grid-area: room;
+    }
+    .booking-schedule {
+        grid-area: schedule;
+        display: flex;
+        align-items: baseline;
+        flex-wrap: wrap;
+        gap: 6px;
+        font-size: 14px;
+    }
+    .booking-status {
+        grid-area: status;
+    }
+    .booking-actions {
+        grid-area: actions;
+    }
+    .booking-actions :deep(button) {
+        position: relative;
+        z-index: 1;
+    }
+    .card-detail::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        border-radius: var(--ui-card-radius);
+    }
+    .card-detail:focus-visible::after {
+        outline: 2px solid var(--ui-primary);
+    }
+}
+</style>

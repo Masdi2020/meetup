@@ -15,6 +15,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
     'path',
     'mime_type',
     'size',
+    'url',
     'type',
     'uploaded_by',
 ])]

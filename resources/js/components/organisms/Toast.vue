@@ -15,7 +15,7 @@ const { toast } = useToast();
 <style scoped>
 .toast {
     position: fixed;
-    bottom: 24px;
+    top: calc(16px + env(safe-area-inset-top, 0px));
     right: 16px;
     z-index: 1200;
     max-width: calc(100vw - 32px);
@@ -44,6 +44,6 @@ const { toast } = useToast();
 .toast-fade-enter-from,
 .toast-fade-leave-to {
     opacity: 0;
-    transform: translateY(8px);
+    transform: translateY(-8px);
 }
 </style>

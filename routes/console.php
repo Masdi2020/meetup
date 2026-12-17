@@ -9,5 +9,6 @@ Artisan::command('inspire', function () {
 })->purpose('Display an inspiring quote');
 
 Schedule::command('bookings:finish-expired')
-    ->everyMinute()
+    ->dailyAt('17:00')
+    ->timezone('Asia/Makassar')
     ->withoutOverlapping(5);

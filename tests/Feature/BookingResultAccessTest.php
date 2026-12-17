@@ -130,20 +130,289 @@ it('reports failed file cleanup while keeping deleted metadata for tracing', fun
     Exceptions::assertReported(RuntimeException::class);
 });
 
-it('replaces the current minutes even when both requests loaded an older relation', function () {
+it('rejects adding a second minutes file when both requests loaded an older relation', function () {
     $first = $this->booking->fresh()->load('meetingMinutes');
     $second = $this->booking->fresh()->load('meetingMinutes');
     $service = app(BookingResultService::class);
-    $service->replaceMeetingMinutes($first, $this->owner, UploadedFile::fake()->create('first.pdf', 10, 'application/pdf'));
+    $service->uploadMeetingMinutes($first, $this->owner, UploadedFile::fake()->create('first.pdf', 10, 'application/pdf'));
     $previous = $this->booking->fresh()->meetingMinutes;
-    $service->replaceMeetingMinutes($second, $this->owner, UploadedFile::fake()->create('second.pdf', 10, 'application/pdf'));
+    expect(fn () => $service->uploadMeetingMinutes(
+        $second,
+        $this->owner,
+        UploadedFile::fake()->create('second.pdf', 10, 'application/pdf'),
+    ))->toThrow(ValidationException::class);
 
     expect($this->booking->attachments()->where('type', 'meeting_minutes')->count())->toBe(1);
     $current = $this->booking->fresh()->meetingMinutes;
-    expect($current->original_filename)->toBe('second.pdf');
-    $this->assertSoftDeleted($previous);
-    Storage::disk('local')->assertMissing($previous->path);
+    expect($current->id)->toBe($previous->id);
+    $this->assertNotSoftDeleted($previous);
+    Storage::disk('local')->assertExists($previous->path);
     Storage::disk('local')->assertExists($current->path);
+});
+
+it('stores documentation links as protected booking attachments', function () {
+    $url = 'https://docs.example.test/meeting';
+
+    $this->actingAs($this->owner)
+        ->post(route('booking.results.documentation', $this->booking), [
+            'documentation_url' => $url,
+        ])
+        ->assertRedirect()
+        ->assertSessionHasNoErrors();
+
+    $attachment = $this->booking->attachments()->sole();
+
+    expect($attachment->url)->toBe($url);
+    expect($attachment->original_filename)->toBe('docs.example.test');
+    expect($attachment->path)->toBeNull();
+    $this->assertDatabaseHas('booking_attachments', [
+        'id' => $attachment->id,
+        'type' => BookingAttachmentType::Documentation->value,
+        'url' => $url,
+        'path' => null,
+    ]);
+});
+
+it('enforces documentation file and link limits across uploads', function () {
+    $this->actingAs($this->owner)
+        ->post(route('booking.results.documentation', $this->booking), [
+            'documentation' => [
+                UploadedFile::fake()->create('first.png', 10, 'image/png'),
+                UploadedFile::fake()->create('second.png', 10, 'image/png'),
+            ],
+        ])
+        ->assertRedirect()
+        ->assertSessionHasNoErrors();
+
+    $this->post(route('booking.results.documentation', $this->booking), [
+        'documentation' => [UploadedFile::fake()->create('third.png', 10, 'image/png')],
+    ])->assertRedirect()->assertSessionHasNoErrors();
+
+    $this->post(route('booking.results.documentation', $this->booking), [
+        'documentation_url' => 'https://docs.example.test/meeting',
+    ])->assertRedirect()->assertSessionHasNoErrors();
+
+    $this->post(route('booking.results.documentation', $this->booking), [
+        'documentation' => [UploadedFile::fake()->create('fourth.png', 10, 'image/png')],
+    ])->assertSessionHasErrors([
+        'documentation' => 'Maksimal 3 foto dokumentasi. Hapus foto yang tersimpan sebelum menambahkan lagi.',
+    ]);
+
+    $this->post(route('booking.results.documentation', $this->booking), [
+        'documentation_url' => 'https://other.example.test/meeting',
+    ])->assertSessionHasErrors([
+        'documentation_url' => 'Slot tautan sudah terisi. Hapus tautan yang tersimpan sebelum menambahkan lagi.',
+    ]);
+
+    expect($this->booking->documentations()->count())->toBe(4)
+        ->and($this->booking->documentations()->whereNull('url')->count())->toBe(3)
+        ->and($this->booking->documentations()->whereNotNull('url')->count())->toBe(1);
+});
+
+it('rejects more than three documentation files in one upload request', function () {
+    $this->actingAs($this->owner)
+        ->post(route('booking.results.documentation', $this->booking), [
+            'documentation' => [
+                UploadedFile::fake()->create('first.png', 10, 'image/png'),
+                UploadedFile::fake()->create('second.png', 10, 'image/png'),
+                UploadedFile::fake()->create('third.png', 10, 'image/png'),
+                UploadedFile::fake()->create('fourth.png', 10, 'image/png'),
+            ],
+        ])
+        ->assertSessionHasErrors('documentation');
+
+    expect($this->booking->documentations()->count())->toBe(0);
+    expect(Storage::disk('local')->allFiles())->toBe([]);
+});
+
+it('keeps over-limit legacy documentation and blocks further uploads', function () {
+    foreach (range(1, 4) as $index) {
+        $this->booking->attachments()->create([
+            'original_filename' => "legacy-{$index}.png",
+            'path' => "booking-results/legacy-{$index}.png",
+            'type' => BookingAttachmentType::Documentation,
+            'uploaded_by' => $this->owner->id,
+        ]);
+    }
+
+    foreach (range(1, 2) as $index) {
+        $this->booking->attachments()->create([
+            'original_filename' => "legacy-link-{$index}.example.test",
+            'url' => "https://legacy-link-{$index}.example.test",
+            'type' => BookingAttachmentType::Documentation,
+            'uploaded_by' => $this->owner->id,
+        ]);
+    }
+
+    $this->actingAs($this->owner)
+        ->post(route('booking.results.documentation', $this->booking), [
+            'documentation' => [UploadedFile::fake()->create('new.png', 10, 'image/png')],
+        ])
+        ->assertSessionHasErrors([
+            'documentation' => 'Maksimal 3 foto dokumentasi. Hapus foto yang tersimpan sebelum menambahkan lagi.',
+        ]);
+
+    $this->post(route('booking.results.documentation', $this->booking), [
+        'documentation_url' => 'https://new.example.test/meeting',
+    ])->assertSessionHasErrors([
+        'documentation_url' => 'Slot tautan sudah terisi. Hapus tautan yang tersimpan sebelum menambahkan lagi.',
+    ]);
+
+    expect($this->booking->documentations()->count())->toBe(6);
+});
+
+it('adds https when a documentation or minutes link is entered without a scheme', function (string $route, string $field) {
+    $this->actingAs($this->owner)
+        ->post(route($route, $this->booking), [
+            $field => 'google.com',
+        ])
+        ->assertRedirect()
+        ->assertSessionHasNoErrors();
+
+    $attachment = $this->booking->attachments()->sole();
+
+    expect($attachment->url)->toBe('https://google.com');
+})->with([
+    'documentation' => ['booking.results.documentation', 'documentation_url'],
+    'minutes' => ['booking.results.meeting-minutes', 'meeting_minutes_url'],
+]);
+
+it('rejects incomplete domains for documentation and minutes links', function (string $route, string $field, string $url) {
+    $this->actingAs($this->owner)
+        ->post(route($route, $this->booking), [
+            $field => $url,
+        ])
+        ->assertSessionHasErrors($field);
+
+    expect($this->booking->attachments()->count())->toBe(0);
+})->with([
+    'bare documentation name' => ['booking.results.documentation', 'documentation_url', 'google'],
+    'bare minutes name' => ['booking.results.meeting-minutes', 'meeting_minutes_url', 'drive'],
+    'documentation host with trailing dot' => ['booking.results.documentation', 'documentation_url', 'google.'],
+    'minutes host with trailing dot' => ['booking.results.meeting-minutes', 'meeting_minutes_url', 'drive.'],
+]);
+
+it('rejects duplicate links within a booking result type', function (string $route, string $field, string $type) {
+    $url = 'https://links.example.test/meeting';
+    $payload = [$field => $url];
+
+    $this->actingAs($this->owner)
+        ->post(route($route, $this->booking), $payload)
+        ->assertRedirect()
+        ->assertSessionHasNoErrors();
+
+    $this->post(route($route, $this->booking), $payload)
+        ->assertSessionHasErrors($field);
+
+    expect($this->booking->attachments()->where('type', $type)->where('url', $url)->count())->toBe(1);
+})->with([
+    'documentation' => [
+        'booking.results.documentation',
+        'documentation_url',
+        BookingAttachmentType::Documentation->value,
+    ],
+    'minutes' => [
+        'booking.results.meeting-minutes',
+        'meeting_minutes_url',
+        BookingAttachmentType::MeetingMinutes->value,
+    ],
+]);
+
+it('allows the same link for different booking result types', function () {
+    $url = 'https://links.example.test/meeting';
+
+    $this->actingAs($this->owner)
+        ->post(route('booking.results.documentation', $this->booking), [
+            'documentation_url' => $url,
+        ])
+        ->assertRedirect()
+        ->assertSessionHasNoErrors();
+
+    $this->post(route('booking.results.meeting-minutes', $this->booking), [
+        'meeting_minutes_url' => $url,
+    ])->assertRedirect()->assertSessionHasNoErrors();
+
+    expect($this->booking->attachments()->where('url', $url)->count())->toBe(2);
+});
+
+it('stores a minutes file and link in independent slots', function () {
+    $file = UploadedFile::fake()->create('minutes.pdf', 10, 'application/pdf');
+    $url = 'https://minutes.example.test/meeting';
+
+    $this->actingAs($this->owner)
+        ->post(route('booking.results.meeting-minutes', $this->booking), [
+            'meeting_minutes' => $file,
+            'meeting_minutes_url' => $url,
+        ])
+        ->assertRedirect()
+        ->assertSessionHasNoErrors();
+
+    $this->booking->refresh();
+    $storedFile = $this->booking->meetingMinutes;
+    $storedLink = $this->booking->meetingMinutesLink;
+
+    expect($storedFile->url)->toBeNull();
+    expect($storedLink->url)->toBe($url);
+    expect($this->booking->attachments()->where('type', BookingAttachmentType::MeetingMinutes)->count())->toBe(2);
+    Storage::disk('local')->assertExists($storedFile->path);
+
+    $this->post(route('booking.results.meeting-minutes', $this->booking), [
+        'meeting_minutes' => UploadedFile::fake()->create('second.pdf', 10, 'application/pdf'),
+    ])->assertSessionHasErrors([
+        'meeting_minutes' => 'Slot file notulensi sudah terisi. Hapus file yang tersimpan sebelum menambahkan lagi.',
+    ]);
+
+    $this->post(route('booking.results.meeting-minutes', $this->booking), [
+        'meeting_minutes_url' => 'https://other-minutes.example.test/meeting',
+    ])->assertSessionHasErrors([
+        'meeting_minutes_url' => 'Slot tautan sudah terisi. Hapus tautan yang tersimpan sebelum menambahkan lagi.',
+    ]);
+
+    expect($this->booking->attachments()->where('type', BookingAttachmentType::MeetingMinutes)->count())->toBe(2);
+
+    $this->delete(route('booking.results.destroy', [$this->booking, $storedFile]))
+        ->assertRedirect();
+
+    $this->post(route('booking.results.meeting-minutes', $this->booking), [
+        'meeting_minutes' => UploadedFile::fake()->create('replacement.pdf', 10, 'application/pdf'),
+    ])->assertRedirect()->assertSessionHasNoErrors();
+
+    expect($this->booking->meetingMinutes()->exists())->toBeTrue()
+        ->and($this->booking->meetingMinutesLink()->exists())->toBeTrue();
+});
+
+it('rejects invalid external result links and empty result submissions', function (string $route, array $payload, string $field) {
+    $this->actingAs($this->owner)
+        ->post(route($route, $this->booking), $payload)
+        ->assertSessionHasErrors($field);
+
+    expect($this->booking->attachments()->count())->toBe(0);
+})->with([
+    'invalid documentation protocol' => [
+        'booking.results.documentation',
+        ['documentation_url' => 'javascript:alert(1)'],
+        'documentation_url',
+    ],
+    'empty documentation' => ['booking.results.documentation', [], 'documentation'],
+    'invalid minutes protocol' => [
+        'booking.results.meeting-minutes',
+        ['meeting_minutes_url' => 'ftp://files.example.test/minutes'],
+        'meeting_minutes_url',
+    ],
+    'empty minutes' => ['booking.results.meeting-minutes', [], 'meeting_minutes'],
+]);
+
+it('does not serve external attachment URLs through the private file endpoint', function () {
+    $attachment = $this->booking->attachments()->create([
+        'original_filename' => 'docs.example.test',
+        'url' => 'https://docs.example.test/meeting',
+        'type' => BookingAttachmentType::Documentation,
+        'uploaded_by' => $this->owner->id,
+    ]);
+
+    $this->actingAs($this->owner)
+        ->get(route('booking.results.show', [$this->booking, $attachment]))
+        ->assertNotFound();
 });
 
 it('removes the uploaded file when attachment metadata cannot be saved', function () {
@@ -158,25 +427,22 @@ it('removes the uploaded file when attachment metadata cannot be saved', functio
     expect($this->booking->attachments()->count())->toBe(0);
 });
 
-it('preserves the previous minutes and removes the replacement when the transaction fails', function () {
+it('preserves existing minutes slots when a combined upload contains a duplicate link', function () {
     $service = app(BookingResultService::class);
-    $service->replaceMeetingMinutes($this->booking, $this->owner, UploadedFile::fake()->create('original.pdf', 10, 'application/pdf'));
-    $previous = $this->booking->fresh()->meetingMinutes;
-    BookingAttachment::deleting(function () {
-        throw new RuntimeException('Metadata delete failed');
-    });
+    $url = 'https://minutes.example.test/meeting';
+    $service->uploadMeetingMinutes($this->booking, $this->owner, null, $url);
+    $storedLink = $this->booking->fresh()->meetingMinutesLink;
 
-    try {
-        expect(fn () => $service->replaceMeetingMinutes(
-            $this->booking, $this->owner, UploadedFile::fake()->create('replacement.pdf', 10, 'application/pdf'),
-        ))->toThrow(RuntimeException::class, 'Metadata delete failed');
-    } finally {
-        Event::forget('eloquent.deleting: '.BookingAttachment::class);
-    }
+    expect(fn () => $service->uploadMeetingMinutes(
+        $this->booking,
+        $this->owner,
+        UploadedFile::fake()->create('new.pdf', 10, 'application/pdf'),
+        $url,
+    ))->toThrow(ValidationException::class);
 
-    $this->assertNotSoftDeleted($previous);
+    $this->assertNotSoftDeleted($storedLink);
     expect($this->booking->attachments()->count())->toBe(1);
-    expect(Storage::disk('local')->allFiles())->toBe([$previous->path]);
+    expect(Storage::disk('local')->allFiles())->toBe([]);
 });
 
 it('rolls back the entire documentation batch when a later upload fails', function () {

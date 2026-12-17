@@ -40,7 +40,7 @@ defineProps<{
     <div class="app-page">
         <PageHeader
             title="Dashboard Admin"
-            description="Selamat datang kembali."
+            description="Jadwal hari ini dan pengajuan yang perlu ditinjau."
         />
 
         <div class="stats-grid">
@@ -97,7 +97,7 @@ defineProps<{
                         <p class="font-medium text-slate-700">
                             Belum ada peminjaman hari ini
                         </p>
-                        <p class="mt-1 text-sm text-slate-500">
+                        <p class="mt-1 text-sm text-slate-600">
                             Jadwal peminjaman hari ini akan muncul di sini.
                         </p>
                     </div>

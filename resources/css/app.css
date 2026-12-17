@@ -29,17 +29,19 @@ html {
     -webkit-text-size-adjust: 100%;
 }
 :root {
-    --ui-primary: #2563eb;
-    --ui-primary-hover: #1d4ed8;
-    --ui-heading: #173b7a;
+    --ui-primary: #1d4ed8;
+    --ui-primary-hover: #1e40af;
+    --ui-heading: #122f50;
     --ui-text: #1e293b;
-    --ui-muted: #64748b;
+    --ui-muted: #475569;
+    --ui-danger: #b42318;
+    --ui-control-border: #77869b;
     --ui-background: #f4f7fb;
     --ui-surface: #fff;
     --ui-surface-soft: #f1f5f9;
     --ui-border: #e2e8f0;
-    --ui-radius: 10px;
-    --ui-card-radius: 16px;
+    --ui-radius: 8px;
+    --ui-card-radius: 12px;
     --ui-control-height: 44px;
     --ui-copy-gap: 4px;
     --ui-label-gap: 8px;
@@ -50,7 +52,6 @@ html {
     --ui-gap: 24px;
     --ui-content-width: 1440px;
     --ui-form-width: 768px;
-    --ui-shadow: 0 2px 8px rgb(15 23 42 / 4%);
 }
 body {
     margin: 0;
@@ -127,7 +128,6 @@ button:disabled {
     border: 1px solid var(--ui-border);
     border-radius: var(--ui-card-radius);
     background: var(--ui-surface);
-    box-shadow: var(--ui-shadow);
 }
 .ui-card-body,
 .surface-card {
@@ -140,11 +140,33 @@ button:disabled {
 .stats-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
-    gap: var(--ui-field-gap);
+    gap: 1px;
+    overflow: hidden;
+    border: 1px solid var(--ui-border);
+    border-radius: var(--ui-card-radius);
+    background: var(--ui-border);
 }
-.stat-card {
+.stats-grid .stat-card {
+    border: 0;
+    border-radius: 0;
+    font-variant-numeric: tabular-nums;
     overflow-wrap: anywhere;
 }
+.empty-state {
+    padding: 32px 16px;
+    color: var(--ui-muted);
+    text-align: center;
+    overflow-wrap: anywhere;
+}
+input::placeholder,
+textarea::placeholder {
+    color: var(--ui-muted);
+    opacity: 1;
+}
+:where(input, select, textarea)[aria-invalid='true'] {
+    border-color: var(--ui-danger);
+}
+
 .ui-button {
     display: inline-flex;
     min-height: var(--ui-control-height);
@@ -169,8 +191,8 @@ button:disabled {
     width: 100%;
     min-width: 0;
     min-height: var(--ui-control-height);
-    padding: 10px 12px;
-    border: 1px solid var(--ui-border);
+    padding: 8px 12px;
+    border: 1px solid var(--ui-control-border);
     border-radius: var(--ui-radius);
     background: var(--ui-surface);
 }
@@ -232,6 +254,9 @@ button:disabled {
         --ui-card-padding: 16px;
         --ui-gap: 16px;
     }
+    html {
+        scroll-padding-bottom: calc(80px + env(safe-area-inset-bottom));
+    }
     .page-title {
         font-size: 22px;
     }
@@ -255,15 +280,57 @@ button:disabled {
     .page-header > div:not(.page-heading) > button {
         flex: 1;
     }
-    .stats-grid {
-        gap: var(--ui-action-gap);
-    }
     input:not([type='checkbox']):not([type='radio']),
     select,
     textarea {
         font-size: 16px;
     }
 }
+@media (max-width: 768px) {
+    .modal-frame {
+        align-items: flex-end;
+        padding: 0;
+        overflow: clip;
+    }
+    .modal-frame .gap-action:has(> button) {
+        display: grid;
+        grid-auto-flow: column;
+        grid-auto-columns: minmax(0, 1fr);
+    }
+    .modal-frame .gap-action > button {
+        width: 100%;
+        min-height: var(--ui-control-height);
+        padding: 8px 12px;
+        white-space: normal;
+    }
+    .modal-frame > .mobile-sheet,
+    .detail-modal.mobile-sheet:is(dialog, section) {
+        max-width: none;
+        max-height: calc(100dvh - env(safe-area-inset-top) - 12px);
+        border-radius: 20px 20px 0 0;
+        padding-bottom: max(
+            var(--ui-card-padding),
+            env(safe-area-inset-bottom)
+        );
+        overscroll-behavior: contain;
+    }
+}
+@media (prefers-reduced-motion: no-preference) {
+    .booking-sheet[open] {
+        animation: sheet-in 200ms ease-out;
+    }
+    @media (max-width: 768px) {
+        .mobile-sheet {
+            animation: sheet-in 200ms ease-out;
+        }
+    }
+    @keyframes sheet-in {
+        from {
+            transform: translateY(100%);
+        }
+    }
+}
+
 @media (prefers-reduced-motion: reduce) {
     *,
     *::before,
@@ -289,9 +356,9 @@ div.calendar-input.calendar-input--disabled {
     box-sizing: border-box;
     width: 100%;
     min-width: 0;
-    border: 1px solid var(--ui-border);
+    border: 1px solid var(--ui-control-border);
     border-radius: var(--ui-radius);
-    padding: 10px 12px;
+    padding: 8px 12px;
     background: white;
     outline: none;
     transition:
@@ -325,6 +392,7 @@ input.app-input:focus,
 div.app-picker:focus-within,
 .app-control:focus,
 div.calendar-input:focus-within {
-    border-color: #3b82f6;
-    box-shadow: 0 0 0 3px rgb(59 130 246 / 12%);
+    border-color: var(--ui-primary);
+    outline: 2px solid var(--ui-primary);
+    outline-offset: 2px;
 }

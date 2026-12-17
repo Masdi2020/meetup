@@ -1,21 +1,19 @@
 <script setup lang="ts">
-import { router } from '@inertiajs/vue3';
+import { router, usePage } from '@inertiajs/vue3';
 import { FileText } from '@lucide/vue';
 import { ref, watch } from 'vue';
-import {
-    ActionIconButton,
-    AppButton,
-    BookingStatusBadge,
-} from '@/components/atoms';
-import { PageHeader } from '@/components/molecules';
+import { ActionIconButton, BookingStatusBadge } from '@/components/atoms';
+import { PageHeader, PagePagination } from '@/components/molecules';
 import {
     AppModal,
     BookingEditModal,
     BookingResults,
     ConfirmModal,
 } from '@/components/organisms';
+import BookingSheet from '@/components/organisms/BookingSheet.vue';
 import { useAdminFilters } from '@/composables/admin/useAdminFilters';
 import { useBookingPageUpdates } from '@/composables/useBookingUpdates';
+import { bookingStatusLabel } from '@/lib/eventStatusLabels';
 import { update, cancel, finish } from '@/routes/booking';
 import {
     documentation,
@@ -25,12 +23,14 @@ import {
 } from '@/routes/booking/results';
 import { index as historyIndex } from '@/routes/history';
 import type { Pagination } from '@/types/admin';
+import type { Auth } from '@/types/auth';
 import type {
     BookingEdit,
     BookingHistory,
     BookingHistoryStatus,
     HistoryStatusOption,
 } from '@/types/booking';
+import type { BookingRoom } from '@/types/room';
 
 const bookingToCancel = ref<number | null>(null);
 const isCancelling = ref(false);
@@ -41,12 +41,13 @@ const selectedResultsBooking = ref<BookingHistory | null>(null);
 const showResultsModal = ref(false);
 const editingBooking = ref<BookingEdit | null>(null);
 const props = defineProps<{
+    bookableRooms: BookingRoom[];
     histories: Pagination<BookingHistory> & { per_page: number };
     statuses: HistoryStatusOption[];
     filters: { status: BookingHistoryStatus | '' };
 }>();
 const filterStatus = ref(props.filters.status);
-const { goToPage } = useAdminFilters(historyIndex.url(), {
+const { goToPage, loading } = useAdminFilters(historyIndex.url(), {
     instantSources: [filterStatus],
     query: () => ({ status: filterStatus.value }),
     reset: () => {
@@ -78,7 +79,9 @@ const closeResultsModal = () => {
 
 const resultStatus = (booking: BookingHistory) => {
     const hasDocumentation = booking.documentations.length > 0;
-    const hasMinutes = booking.meeting_minutes !== null;
+    const hasMinutes =
+        booking.meeting_minutes !== null ||
+        booking.meeting_minutes_link !== null;
 
     if (hasDocumentation && hasMinutes) {
         return 'Lengkap';
@@ -185,11 +188,17 @@ const finishBooking = () => {
         },
     );
 };
+const page = usePage<{ auth: Auth }>();
 </script>
 
 <template>
     <div class="app-page history-page">
-        <PageHeader title="Riwayat Peminjaman Ruang Rapat" />
+        <PageHeader title="Riwayat Peminjaman">
+            <BookingSheet
+                v-if="page.props.auth.user?.role === 'user'"
+                :rooms="bookableRooms"
+            />
+        </PageHeader>
 
         <div class="page-grid">
             <div class="filter">
@@ -204,11 +213,22 @@ const finishBooking = () => {
                         :key="status.value"
                         :value="status.value"
                     >
-                        {{ status.label }}
+                        {{ bookingStatusLabel(status.value) }}
                     </option>
                 </select>
             </div>
-            <div class="table-card ui-card">
+            <p
+                v-if="!histories.data.length"
+                class="ui-card empty-state"
+                role="status"
+            >
+                {{
+                    filterStatus
+                        ? 'Tidak ada peminjaman dengan status ini. Pilih Semua untuk melihat riwayat lainnya.'
+                        : 'Belum ada riwayat peminjaman.'
+                }}
+            </p>
+            <div v-else class="table-card ui-card">
                 <table>
                     <thead>
                         <tr>
@@ -265,7 +285,13 @@ const finishBooking = () => {
                                 >
                                     {{ item.documentations.length }} dokumentasi
                                     ·
-                                    {{ item.meeting_minutes ? 1 : 0 }} notulensi
+                                    {{
+                                        item.meeting_minutes ||
+                                        item.meeting_minutes_link
+                                            ? 1
+                                            : 0
+                                    }}
+                                    notulensi
                                 </p>
                             </td>
 
@@ -308,36 +334,19 @@ const finishBooking = () => {
                                 </div>
                             </td>
                         </tr>
-
-                        <tr v-if="histories.data.length === 0">
-                            <td colspan="8" class="empty">Tidak ada data.</td>
-                        </tr>
                     </tbody>
                 </table>
             </div>
-            <div
-                v-if="histories.last_page > 1 || histories.current_page > 1"
-                class="flex items-center justify-center gap-3"
-            >
-                <AppButton
-                    variant="outline"
-                    size="sm"
-                    :disabled="histories.current_page <= 1"
-                    @click="goToPage(histories.current_page - 1)"
-                    >Sebelumnya</AppButton
-                >
-                <span class="text-sm text-gray-600"
-                    >Halaman {{ histories.current_page }} dari
-                    {{ histories.last_page }}</span
-                >
-                <AppButton
-                    variant="outline"
-                    size="sm"
-                    :disabled="histories.current_page >= histories.last_page"
-                    @click="goToPage(histories.current_page + 1)"
-                    >Berikutnya</AppButton
-                >
-            </div>
+            <PagePagination
+                label="Halaman riwayat peminjaman"
+                :current-page="histories.current_page"
+                :last-page="histories.last_page"
+                :total="histories.total"
+                :from="histories.from"
+                :to="histories.to"
+                :loading="loading"
+                @navigate="goToPage"
+            />
         </div>
 
         <AppModal
@@ -377,6 +386,9 @@ const finishBooking = () => {
                     }"
                     :documentations="selectedResultsBooking.documentations"
                     :meeting-minutes="selectedResultsBooking.meeting_minutes"
+                    :meeting-minutes-link="
+                        selectedResultsBooking.meeting_minutes_link
+                    "
                     :editable="selectedResultsBooking.results_available"
                     @busy="resultsBusy = $event"
                 />
@@ -450,12 +462,6 @@ td {
 
 tbody.history-tbody tr:hover {
     background: #f6f8fc;
-}
-
-.empty {
-    text-align: center;
-    color: gray;
-    padding: 40px;
 }
 
 @media (max-width: 768px) {

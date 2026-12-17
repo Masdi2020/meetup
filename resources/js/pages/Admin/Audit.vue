@@ -1,8 +1,7 @@
 <script setup lang="ts">
-import { router } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 import { ActionIconButton, AppSelect } from '@/components/atoms';
-import { PageHeader, StatCard } from '@/components/molecules';
+import { PageHeader, PagePagination, StatCard } from '@/components/molecules';
 import { AdminSearchPanel, DetailModal } from '@/components/organisms';
 import { useAdminFilters } from '@/composables/admin/useAdminFilters';
 import { useModalManager } from '@/composables/useModal';
@@ -24,15 +23,18 @@ const props = defineProps<{
 
 const search = ref(props.filters.search);
 const roleFilter = ref(props.filters.role);
-const { applyFilters, resetFilters } = useAdminFilters(index.url(), {
-    debouncedSources: [search],
-    instantSources: [roleFilter],
-    query: () => ({ search: search.value, role: roleFilter.value }),
-    reset: () => {
-        search.value = '';
-        roleFilter.value = '';
+const { applyFilters, resetFilters, goToPage, loading } = useAdminFilters(
+    index.url(),
+    {
+        debouncedSources: [search],
+        instantSources: [roleFilter],
+        query: () => ({ search: search.value, role: roleFilter.value }),
+        reset: () => {
+            search.value = '';
+            roleFilter.value = '';
+        },
     },
-});
+);
 
 const selectedAudit = ref<Audit | null>(null);
 const { openModal, closeModal, isModalOpen } = useModalManager<'detail'>();
@@ -127,6 +129,7 @@ function formatValue(value: unknown) {
             v-model="search"
             placeholder="Cari aktivitas..."
             :filter-columns="1"
+            :filters-active="Boolean(roleFilter)"
             @search="applyFilters"
             @reset="resetFilters"
         >
@@ -136,7 +139,7 @@ function formatValue(value: unknown) {
                     aria-label="Filter peran pengguna"
                     class="rounded-lg border px-4 py-2"
                 >
-                    <option value="">Semua Role</option>
+                    <option value="">Semua peran</option>
 
                     <option value="super_admin">Super Admin</option>
                     <option value="admin">Admin</option>
@@ -155,7 +158,14 @@ function formatValue(value: unknown) {
 
         <!-- Table -->
         <div class="ui-card">
-            <div class="overflow-x-auto">
+            <p v-if="!audits.data.length" class="empty-state" role="status">
+                {{
+                    search || roleFilter
+                        ? 'Tidak ada aktivitas yang cocok. Ubah pencarian atau filter peran.'
+                        : 'Belum ada aktivitas yang tercatat.'
+                }}
+            </p>
+            <div v-else class="overflow-x-auto">
                 <table class="w-full min-w-[900px]">
                     <thead class="bg-gray-100">
                         <tr class="text-left text-sm">
@@ -236,53 +246,21 @@ function formatValue(value: unknown) {
                                 </div>
                             </td>
                         </tr>
-
-                        <tr v-if="props.audits.data.length === 0">
-                            <td
-                                colspan="5"
-                                class="px-5 py-10 text-center text-gray-500"
-                            >
-                                Tidak ada aktivitas ditemukan.
-                            </td>
-                        </tr>
                     </tbody>
                 </table>
             </div>
 
             <!-- Pagination -->
-            <div
-                v-if="props.audits.last_page > 1"
-                class="flex flex-wrap items-center justify-center gap-2 border-t p-4"
-            >
-                <template
-                    v-for="(link, index) in props.audits.links"
-                    :key="index"
-                >
-                    <button
-                        v-if="link.url"
-                        type="button"
-                        class="rounded-lg border px-3 py-2 text-sm"
-                        :class="
-                            link.active
-                                ? 'bg-blue-600 text-white'
-                                : 'hover:bg-gray-100'
-                        "
-                        @click="
-                            router.visit(link.url, {
-                                preserveState: true,
-                                preserveScroll: true,
-                            })
-                        "
-                        v-html="link.label"
-                    />
-
-                    <span
-                        v-else
-                        class="px-3 py-2 text-sm text-gray-400"
-                        v-html="link.label"
-                    />
-                </template>
-            </div>
+            <PagePagination
+                label="Halaman audit"
+                :current-page="audits.current_page"
+                :last-page="audits.last_page"
+                :total="audits.total"
+                :from="audits.from"
+                :to="audits.to"
+                :loading="loading"
+                @navigate="goToPage"
+            />
         </div>
 
         <DetailModal

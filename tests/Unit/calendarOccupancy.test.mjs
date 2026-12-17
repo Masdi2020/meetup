@@ -1,6 +1,17 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { calendarOccupancy } from '../../resources/js/lib/calendarOccupancy.ts';
+import {
+    calendarOccupancy,
+    visibleEventCount,
+} from '../../resources/js/lib/calendarOccupancy.ts';
+
+test('a busy day reserves the last available row for the remaining schedule', () => {
+    assert.equal(visibleEventCount(5, 68), 0);
+    assert.equal(visibleEventCount(5, 90), 1);
+    assert.equal(visibleEventCount(2, 90), 2);
+    assert.equal(visibleEventCount(5, 160), 3);
+    assert.equal(visibleEventCount(0, 90), 0);
+});
 
 const booking = (room_id, start_time, end_time, status = 'APPROVED') => ({
     room_id,

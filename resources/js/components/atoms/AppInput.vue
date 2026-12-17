@@ -135,24 +135,26 @@ function openPicker() {
     box-sizing: border-box;
     width: 100%;
     min-width: 0;
-    border: 1px solid var(--ui-border);
+    border: 1px solid var(--ui-control-border);
     background: #fff;
     outline: 0;
     transition:
         border-color 0.2s,
         box-shadow 0.2s;
 }
+.app-input[aria-invalid='true'] {
+    border-color: var(--ui-danger);
+}
 .app-input--default,
 .app-picker--default {
     min-height: var(--ui-control-height);
-    padding: 10px 12px;
+    padding: 8px 12px;
     border-radius: var(--ui-radius);
     font-size: 15px;
 }
 .app-input--admin {
     min-height: var(--ui-control-height);
-    padding: 10px 12px;
-    border-color: #d1d5db;
+    padding: 8px 12px;
     border-radius: var(--ui-radius);
 }
 .app-picker {
@@ -165,7 +167,7 @@ function openPicker() {
     justify-content: space-between;
     gap: 12px;
     overflow: hidden;
-    border: 1px solid var(--ui-border);
+    border: 1px solid var(--ui-control-border);
     background: #fff;
     color: #111827;
     cursor: pointer;
@@ -175,7 +177,7 @@ function openPicker() {
 }
 .app-picker--admin {
     min-height: var(--ui-control-height);
-    padding: 10px 12px;
+    padding: 8px 12px;
     border-radius: var(--ui-radius);
     font-size: 14px;
 }

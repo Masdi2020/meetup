@@ -11,6 +11,7 @@ import {
 import { BannerUploadField, FormField } from '@/components/molecules';
 import AppModal from '@/components/organisms/AppModal.vue';
 import { useBookingAvailability } from '@/composables/useBookingAvailability';
+import { bookingStatusLabel } from '@/lib/eventStatusLabels';
 import { store } from '@/routes/admin/bookings';
 import type {
     AdminBookingStatusOption,
@@ -179,7 +180,7 @@ watch(selectedRoomHasDisplay, (hasDisplay) => {
                         :key="status.code"
                         :value="status.code"
                     >
-                        {{ status.label }}
+                        {{ bookingStatusLabel(status.code) }}
                     </option>
                 </AppSelect>
             </FormField>

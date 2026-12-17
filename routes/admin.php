@@ -18,6 +18,7 @@ Route::middleware(['auth', 'role:admin'])
         Route::get('/', AdminDashboardController::class)->name('dashboard');
 
         Route::post('/bookings/export-data', [AdminBookingController::class, 'exportData'])->name('bookings.export-data');
+        Route::post('/bookings/export-archive', [AdminBookingController::class, 'exportArchive'])->name('bookings.export-archive');
         Route::post('/bookings', [BookingController::class, 'store'])->name('bookings.store');
         Route::put('/bookings/{booking}/cancel', [AdminBookingController::class, 'cancel'])->middleware('booking.action:cancel')->name('bookings.cancel');
         Route::patch('/bookings/{booking}/approve', [AdminBookingController::class, 'approve'])->middleware('booking.action:approve')->name('bookings.approve');

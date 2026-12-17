@@ -3,7 +3,10 @@ import { router } from '@inertiajs/vue3';
 import { LogOut } from '@lucide/vue';
 import { logout as logoutRoute } from '@/routes';
 
-withDefaults(defineProps<{ compact?: boolean }>(), { compact: false });
+withDefaults(defineProps<{ compact?: boolean; label?: string }>(), {
+    compact: false,
+    label: 'Keluar',
+});
 
 function logout() {
     router.post(logoutRoute.url());
@@ -16,11 +19,11 @@ function logout() {
         class="logout-button"
         :class="{ 'logout-button--compact': compact }"
         :title="compact ? 'Keluar' : undefined"
-        aria-label="Keluar dari aplikasi"
+        :aria-label="compact ? 'Keluar dari aplikasi' : label"
         @click="logout"
     >
         <LogOut :size="18" :stroke-width="2" />
-        <span v-if="!compact">Keluar</span>
+        <span v-if="!compact">{{ label }}</span>
     </button>
 </template>
 
