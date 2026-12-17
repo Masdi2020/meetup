@@ -188,6 +188,82 @@ it('filters bookings by search status and room on the server', function () {
             ->where('filters.room', (string) $secondRoom->id));
 });
 
+it('includes banners in admin booking details only for rooms with a display', function () {
+    $admin = filterUser('Admin', 'booking-banner-admin', 'admin');
+    $owner = filterUser('Pemilik', 'booking-banner-owner', 'user');
+    $displayRoom = filterRoom('Ruang Display');
+    $displayRoom->update(['has_display' => true]);
+    $emptyDisplayRoom = filterRoom('Ruang Display Kosong');
+    $emptyDisplayRoom->update(['has_display' => true]);
+    $roomWithoutDisplay = filterRoom('Ruang Tanpa Display');
+    $status = BookingStatus::create(['code' => 'APPROVED', 'label' => 'Approved']);
+
+    $bookingWithBanner = Booking::create([
+        'room_id' => $displayRoom->id,
+        'user_id' => $owner->id,
+        'date' => '2026-09-03',
+        'start_time' => '09:00',
+        'end_time' => '10:00',
+        'title' => 'Rapat dengan banner',
+        'participants_count' => 5,
+        'status_id' => $status->id,
+    ]);
+    $bookingWithBanner->attachments()->create([
+        'original_filename' => 'banner.png',
+        'path' => 'banners/banner.png',
+        'type' => BookingAttachmentType::Banner,
+        'uploaded_by' => $owner->id,
+    ]);
+
+    Booking::create([
+        'room_id' => $emptyDisplayRoom->id,
+        'user_id' => $owner->id,
+        'date' => '2026-09-03',
+        'start_time' => '10:00',
+        'end_time' => '11:00',
+        'title' => 'Rapat tanpa banner',
+        'participants_count' => 5,
+        'status_id' => $status->id,
+    ]);
+    $bookingWithoutDisplay = Booking::create([
+        'room_id' => $roomWithoutDisplay->id,
+        'user_id' => $owner->id,
+        'date' => '2026-09-03',
+        'start_time' => '11:00',
+        'end_time' => '12:00',
+        'title' => 'Rapat tanpa display',
+        'participants_count' => 5,
+        'status_id' => $status->id,
+    ]);
+    $bookingWithoutDisplay->attachments()->create([
+        'original_filename' => 'hidden-banner.png',
+        'path' => 'banners/hidden-banner.png',
+        'type' => BookingAttachmentType::Banner,
+        'uploaded_by' => $owner->id,
+    ]);
+
+    $this->actingAs($admin)->get('/admin/bookings')
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('bookings.data', function ($bookings) use (
+                $displayRoom,
+                $emptyDisplayRoom,
+                $roomWithoutDisplay,
+            ) {
+                $bookingsByRoom = collect($bookings)->keyBy('room_id');
+
+                return $bookingsByRoom[$displayRoom->id]['room_has_display'] === true
+                    && $bookingsByRoom[$displayRoom->id]['banner'] === [
+                        'original_filename' => 'banner.png',
+                        'path' => 'banners/banner.png',
+                    ]
+                    && $bookingsByRoom[$emptyDisplayRoom->id]['room_has_display'] === true
+                    && $bookingsByRoom[$emptyDisplayRoom->id]['banner'] === null
+                    && $bookingsByRoom[$roomWithoutDisplay->id]['room_has_display'] === false
+                    && $bookingsByRoom[$roomWithoutDisplay->id]['banner'] === null;
+            }));
+});
+
 it('includes external result links in the admin booking props', function () {
     $admin = filterUser('Admin', 'linked-results-admin', 'admin');
     $room = filterRoom('Ruang Tautan');

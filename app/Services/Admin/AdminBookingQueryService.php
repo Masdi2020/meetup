@@ -48,6 +48,7 @@ class AdminBookingQueryService
         $bookings = $this->filteredBookings($search, $status, $roomId)
             ->with([
                 'documentations:id,booking_id,original_filename,path,url',
+                'banner:id,booking_id,original_filename,path',
                 'meetingMinutes:id,booking_id,original_filename,path,url',
                 'meetingMinutesLink:id,booking_id,original_filename,path,url',
             ])
@@ -58,6 +59,11 @@ class AdminBookingQueryService
                 'id' => $booking->id,
                 'room_id' => $booking->room_id,
                 'room' => $booking->room->name,
+                'room_has_display' => (bool) $booking->room->has_display,
+                'banner' => $booking->room->has_display && $booking->banner ? [
+                    'original_filename' => (string) $booking->banner->original_filename,
+                    'path' => (string) $booking->banner->path,
+                ] : null,
                 'borrower' => $booking->user->name ?? 'Pengguna dihapus',
                 'activity' => $booking->title,
                 'date' => $booking->date->format('d/m/Y'),
@@ -336,7 +342,7 @@ class AdminBookingQueryService
     ): Builder {
         $query = Booking::query()
             ->with([
-                'room:id,name',
+                'room:id,name,has_display',
                 'user:id,name',
                 'status:id,code,label',
             ])

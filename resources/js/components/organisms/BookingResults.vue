@@ -273,6 +273,7 @@ onBeforeUnmount(() => {
             {{ feedback }}
         </p>
         <section
+            v-if="editable || documentations.length > 0"
             class="space-y-3 rounded-xl border border-slate-200 p-4"
             :aria-busy="
                 documentationFilesForm.processing ||
@@ -498,6 +499,7 @@ onBeforeUnmount(() => {
             </div>
         </section>
         <section
+            v-if="editable || meetingMinutes || meetingMinutesLink"
             class="space-y-3 rounded-xl border border-slate-200 p-4"
             :aria-busy="
                 minutesFileForm.processing || minutesLinkForm.processing
