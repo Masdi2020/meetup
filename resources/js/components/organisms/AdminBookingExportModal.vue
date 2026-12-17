@@ -3,11 +3,7 @@ import { http } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
 import { AppButton, AppInput, AppSelect } from '@/components/atoms';
 import AppModal from '@/components/organisms/AppModal.vue';
-import {
-    createBookingExportBlob,
-    createBookingExportIndex,
-    downloadBlob,
-} from '@/lib/bookingExport';
+import { createBookingExportFiles, downloadBlob } from '@/lib/bookingExport';
 import type {
     BookingExportColumnKey,
     BookingExportFormat,
@@ -15,7 +11,6 @@ import type {
     BookingExportOptions,
 } from '@/lib/bookingExport';
 import { bookingStatusLabel } from '@/lib/eventStatusLabels';
-import { csrfToken } from '@/routes';
 import { exportArchive, exportData } from '@/routes/admin/bookings';
 import type { BookingStatus } from '@/types/admin';
 
@@ -29,6 +24,8 @@ const props = defineProps<{
 const emit = defineEmits<{ close: [] }>();
 
 const exportFormat = ref<BookingExportFormat>('pdf');
+const includeDocumentation = ref(true);
+const includeMeetingMinutes = ref(true);
 const exportPreview = ref<BookingExportPayload | null>(null);
 const previewLoading = ref(false);
 const downloadLoading = ref(false);
@@ -170,6 +167,8 @@ watch(
     [
         selectedExportColumns,
         selectedExportStatuses,
+        includeDocumentation,
+        includeMeetingMinutes,
         exportPeriod,
         exportDate,
         exportStartDate,
@@ -186,7 +185,7 @@ watch(
 
 function buildExportQuery(
     preview: boolean,
-    includeAttachments = false,
+    includeAttachmentOptions = false,
 ): Record<string, string | string[]> {
     const query: Record<string, string | string[]> = {
         search: props.search,
@@ -199,8 +198,9 @@ function buildExportQuery(
         preview: preview ? '1' : '0',
     };
 
-    if (includeAttachments) {
-        query.include_attachments = '1';
+    if (includeAttachmentOptions) {
+        query.include_documentation = includeDocumentation.value ? '1' : '0';
+        query.include_meeting_minutes = includeMeetingMinutes.value ? '1' : '0';
     }
 
     if (exportPeriod.value === 'date') {
@@ -219,31 +219,42 @@ function buildExportQuery(
 
 async function fetchExport(
     preview: boolean,
-    includeAttachments = false,
+    includeAttachmentOptions = false,
 ): Promise<BookingExportPayload> {
     const response = await http.getClient().request({
         ...exportData(),
         headers: { Accept: 'application/json' },
-        data: buildExportQuery(preview, includeAttachments),
+        data: buildExportQuery(preview, includeAttachmentOptions),
     });
+
+    const contentType =
+        Object.entries(response.headers).find(
+            ([name]) => name.toLowerCase() === 'content-type',
+        )?.[1] ?? '';
+
+    if (!contentType.includes('application/json')) {
+        throw new Error(
+            'Server tidak mengembalikan data ekspor. Muat ulang halaman admin dan coba lagi.',
+        );
+    }
 
     return JSON.parse(response.data) as BookingExportPayload;
 }
 
 async function downloadExportArchive(
     query: Record<string, string | string[]>,
-    index: Blob,
+    bookingIndex: Blob,
+    attachmentIndex: Blob,
 ) {
-    const csrfResponse = await fetch(csrfToken.url(), {
-        method: 'GET',
-        credentials: 'same-origin',
-    });
+    const xsrfCookie = document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]*)/);
+    const xsrfToken = xsrfCookie ? decodeURIComponent(xsrfCookie[1]) : '';
 
-    if (!csrfResponse.ok) {
-        throw new Error('Gagal memvalidasi sesi sebelum menyiapkan arsip.');
+    if (!xsrfToken) {
+        throw new Error(
+            'Token keamanan tidak ditemukan. Muat ulang halaman admin dan coba lagi.',
+        );
     }
 
-    const csrfData = (await csrfResponse.json()) as { token: string };
     const formData = new FormData();
 
     for (const [key, value] of Object.entries(query)) {
@@ -256,9 +267,15 @@ async function downloadExportArchive(
 
     formData.append('format', exportFormat.value);
     formData.append(
-        'index',
-        new File([index], `index.${exportFormat.value}`, {
-            type: index.type,
+        'booking_index',
+        new File([bookingIndex], `informasi-peminjaman.${exportFormat.value}`, {
+            type: bookingIndex.type,
+        }),
+    );
+    formData.append(
+        'attachment_index',
+        new File([attachmentIndex], `indeks-lampiran.${exportFormat.value}`, {
+            type: attachmentIndex.type,
         }),
     );
 
@@ -267,7 +284,7 @@ async function downloadExportArchive(
         credentials: 'same-origin',
         headers: {
             Accept: 'application/json, application/zip',
-            'X-CSRF-TOKEN': csrfData.token,
+            'X-XSRF-TOKEN': xsrfToken,
         },
         body: formData,
     });
@@ -338,15 +355,30 @@ async function downloadPreview() {
     exportError.value = '';
 
     try {
-        const query = buildExportQuery(false, true);
-        const payload = await fetchExport(false, true);
-        const index = createBookingExportIndex(payload);
-        const indexFile = await createBookingExportBlob(
+        const includesAttachments =
+            includeDocumentation.value || includeMeetingMinutes.value;
+        const query = buildExportQuery(false, includesAttachments);
+        const payload = await fetchExport(false, includesAttachments);
+        const exportFiles = await createBookingExportFiles(
             exportFormat.value,
-            index,
+            payload,
+            includeDocumentation.value,
+            includeMeetingMinutes.value,
         );
 
-        await downloadExportArchive(query, indexFile);
+        if (!exportFiles.attachmentIndex) {
+            downloadBlob(
+                exportFiles.information,
+                `informasi-peminjaman.${exportFormat.value}`,
+            );
+        } else {
+            await downloadExportArchive(
+                query,
+                exportFiles.information,
+                exportFiles.attachmentIndex,
+            );
+        }
+
         emit('close');
     } catch (error) {
         exportError.value =
@@ -420,6 +452,56 @@ watch(
                         <span class="text-xs text-gray-500">{{
                             format.description
                         }}</span>
+                    </label>
+                </div>
+            </div>
+
+            <div>
+                <div class="mb-3">
+                    <p class="text-sm font-semibold text-gray-800">
+                        Lampiran yang disertakan
+                    </p>
+                    <p class="mt-0.5 text-xs text-gray-500">
+                        Jika keduanya tidak dipilih, unduhan hanya berisi
+                        informasi peminjaman tanpa ZIP.
+                    </p>
+                </div>
+                <div class="grid gap-2 sm:grid-cols-2">
+                    <label
+                        class="flex cursor-pointer items-start gap-3 rounded-lg border border-gray-200 px-3 py-3 text-sm hover:bg-gray-50"
+                    >
+                        <input
+                            v-model="includeDocumentation"
+                            type="checkbox"
+                            :disabled="exportBusy"
+                            class="mt-0.5 h-4 w-4 rounded border-gray-300 text-blue-600"
+                        />
+                        <span>
+                            <span class="block font-medium text-gray-800">
+                                Dokumentasi
+                            </span>
+                            <span class="mt-0.5 block text-xs text-gray-500">
+                                File dan tautan dokumentasi.
+                            </span>
+                        </span>
+                    </label>
+                    <label
+                        class="flex cursor-pointer items-start gap-3 rounded-lg border border-gray-200 px-3 py-3 text-sm hover:bg-gray-50"
+                    >
+                        <input
+                            v-model="includeMeetingMinutes"
+                            type="checkbox"
+                            :disabled="exportBusy"
+                            class="mt-0.5 h-4 w-4 rounded border-gray-300 text-blue-600"
+                        />
+                        <span>
+                            <span class="block font-medium text-gray-800">
+                                Notulensi
+                            </span>
+                            <span class="mt-0.5 block text-xs text-gray-500">
+                                File dan tautan notulensi.
+                            </span>
+                        </span>
                     </label>
                 </div>
             </div>
@@ -621,10 +703,11 @@ watch(
             </div>
 
             <div class="rounded-lg bg-slate-50 p-3 text-sm text-slate-600">
-                ZIP berisi indeks sesuai format yang dipilih, file dokumentasi
-                dan notulensi, serta tautan eksternal di indeks. Semua data yang
-                sesuai filter aktif akan disertakan, bukan hanya halaman yang
-                sedang terlihat.
+                Tanpa lampiran, file informasi peminjaman diunduh langsung. Jika
+                memilih lampiran, ZIP berisi informasi peminjaman, indeks
+                lampiran, dan file/tautan sesuai pilihan. Setiap baris tetap
+                mewakili satu peminjaman; seluruh data yang cocok dengan filter
+                disertakan.
             </div>
 
             <div

@@ -142,17 +142,25 @@ class AdminBookingQueryService
     ): array {
         /** @var array<int, string> $selectedColumns */
         $selectedColumns = $data['columns'];
-        $includeAttachments = (bool) ($data['include_attachments'] ?? false);
+        $includeDocumentation = (bool) ($data['include_documentation'] ?? false);
+        $includeMeetingMinutes = (bool) ($data['include_meeting_minutes'] ?? false);
         $bookingsQuery = $this->exportBookingsQuery($data, $search, $status, $roomId);
         $preview = (bool) ($data['preview'] ?? false);
         $total = $preview ? (clone $bookingsQuery)->count() : null;
 
-        if ($includeAttachments) {
-            $bookingsQuery->with([
-                'documentations:id,booking_id,original_filename,path,url,type',
-                'meetingMinutes:id,booking_id,original_filename,path,url,type',
-                'meetingMinutesLink:id,booking_id,original_filename,path,url,type',
-            ]);
+        $attachmentRelations = [];
+
+        if ($includeDocumentation) {
+            $attachmentRelations[] = 'documentations:id,booking_id,original_filename,path,url,type';
+        }
+
+        if ($includeMeetingMinutes) {
+            $attachmentRelations[] = 'meetingMinutes:id,booking_id,original_filename,path,url,type';
+            $attachmentRelations[] = 'meetingMinutesLink:id,booking_id,original_filename,path,url,type';
+        }
+
+        if ($attachmentRelations !== []) {
+            $bookingsQuery->with($attachmentRelations);
         }
 
         $bookings = $bookingsQuery
@@ -174,15 +182,24 @@ class AdminBookingQueryService
             ],
         ];
 
-        if ($includeAttachments) {
-            $result['attachments'] = $bookings->flatMap(function (Booking $booking): array {
-                $attachments = $booking->documentations
-                    ->map(fn (BookingAttachment $attachment) => $this->exportAttachment($booking, $attachment))
-                    ->all();
+        if ($includeDocumentation || $includeMeetingMinutes) {
+            $result['attachments'] = $bookings->flatMap(function (Booking $booking) use (
+                $includeDocumentation,
+                $includeMeetingMinutes,
+            ): array {
+                $attachments = [];
 
-                foreach ([$booking->meetingMinutes, $booking->meetingMinutesLink] as $attachment) {
-                    if ($attachment instanceof BookingAttachment) {
-                        $attachments[] = $this->exportAttachment($booking, $attachment);
+                if ($includeDocumentation) {
+                    $attachments = $booking->documentations
+                        ->map(fn (BookingAttachment $attachment) => $this->exportAttachment($booking, $attachment))
+                        ->all();
+                }
+
+                if ($includeMeetingMinutes) {
+                    foreach ([$booking->meetingMinutes, $booking->meetingMinutesLink] as $attachment) {
+                        if ($attachment instanceof BookingAttachment) {
+                            $attachments[] = $this->exportAttachment($booking, $attachment);
+                        }
                     }
                 }
 
@@ -201,16 +218,29 @@ class AdminBookingQueryService
         string $search,
         string $status,
         ?int $roomId,
-        UploadedFile $indexFile,
+        UploadedFile $bookingIndexFile,
+        UploadedFile $attachmentIndexFile,
         string $format,
     ): string {
-        $bookings = $this->exportBookingsQuery($data, $search, $status, $roomId)
-            ->with([
-                'documentations:id,booking_id,original_filename,path,url,type',
-                'meetingMinutes:id,booking_id,original_filename,path,url,type',
-                'meetingMinutesLink:id,booking_id,original_filename,path,url,type',
-            ])
-            ->get();
+        $includeDocumentation = (bool) ($data['include_documentation'] ?? false);
+        $includeMeetingMinutes = (bool) ($data['include_meeting_minutes'] ?? false);
+        $bookingsQuery = $this->exportBookingsQuery($data, $search, $status, $roomId);
+        $attachmentRelations = [];
+
+        if ($includeDocumentation) {
+            $attachmentRelations[] = 'documentations:id,booking_id,original_filename,path,url,type';
+        }
+
+        if ($includeMeetingMinutes) {
+            $attachmentRelations[] = 'meetingMinutes:id,booking_id,original_filename,path,url,type';
+            $attachmentRelations[] = 'meetingMinutesLink:id,booking_id,original_filename,path,url,type';
+        }
+
+        if ($attachmentRelations !== []) {
+            $bookingsQuery->with($attachmentRelations);
+        }
+
+        $bookings = $bookingsQuery->get();
         $archivePath = tempnam(sys_get_temp_dir(), 'booking-export-');
 
         if ($archivePath === false) {
@@ -227,17 +257,41 @@ class AdminBookingQueryService
         }
 
         try {
-            $indexPath = $indexFile->getRealPath();
+            $bookingIndexPath = $bookingIndexFile->getRealPath();
 
-            if (! $indexFile->isValid() || ! is_string($indexPath) || ! $archive->addFile($indexPath, "index.{$format}")) {
-                throw new RuntimeException('Gagal menambahkan indeks ke arsip ekspor.');
+            if (
+                ! $bookingIndexFile->isValid()
+                || ! is_string($bookingIndexPath)
+                || ! $archive->addFile($bookingIndexPath, "informasi-peminjaman.{$format}")
+            ) {
+                throw new RuntimeException('Gagal menambahkan informasi peminjaman ke arsip ekspor.');
+            }
+
+            $attachmentIndexPath = $attachmentIndexFile->getRealPath();
+
+            if (
+                ! $attachmentIndexFile->isValid()
+                || ! is_string($attachmentIndexPath)
+                || ! $archive->addFile($attachmentIndexPath, "indeks-lampiran.{$format}")
+            ) {
+                throw new RuntimeException('Gagal menambahkan indeks lampiran ke arsip ekspor.');
             }
 
             $disk = Storage::disk('local');
 
             foreach ($bookings as $booking) {
-                $attachments = $booking->documentations
-                    ->concat(collect([$booking->meetingMinutes, $booking->meetingMinutesLink])->filter());
+                $attachments = collect();
+
+                if ($includeDocumentation) {
+                    $attachments = $attachments->concat($booking->documentations);
+                }
+
+                if ($includeMeetingMinutes) {
+                    $attachments = $attachments->concat(collect([
+                        $booking->meetingMinutes,
+                        $booking->meetingMinutesLink,
+                    ])->filter());
+                }
 
                 foreach ($attachments as $attachment) {
                     if ($attachment->path === null) {

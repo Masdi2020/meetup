@@ -29,6 +29,7 @@ export interface BookingExportColumn {
 }
 
 export interface BookingExportPayload {
+    title?: string;
     columns: BookingExportColumn[];
     rows: Array<Partial<Record<BookingExportColumnKey, string | number>>>;
     meta: {
@@ -59,8 +60,36 @@ export const downloadBlob = (blob: Blob, filename: string) => {
     URL.revokeObjectURL(url);
 };
 
-export const createBookingExportIndex = (
+export const createBookingInformationIndex = (
     payload: BookingExportPayload,
+): BookingExportPayload => {
+    const identityColumn = payload.columns.some((column) => column.key === 'id')
+        ? []
+        : [{ key: 'id' as const, label: 'ID' }];
+    const numberColumnIndex = payload.columns.findIndex(
+        (column) => column.key === 'number',
+    );
+    const columns = [...payload.columns];
+
+    if (identityColumn.length > 0) {
+        columns.splice(numberColumnIndex + 1, 0, ...identityColumn);
+    }
+
+    return {
+        ...payload,
+        title: 'Informasi Peminjaman',
+        columns,
+        rows: payload.rows.map((row) => ({
+            ...row,
+            id: row.id ?? row.booking_id,
+        })),
+    };
+};
+
+export const createBookingAttachmentIndex = (
+    payload: BookingExportPayload,
+    includeDocumentation: boolean,
+    includeMeetingMinutes: boolean,
 ): BookingExportPayload => {
     const attachmentsByBooking = new Map<number, BookingExportAttachment[]>();
 
@@ -71,21 +100,50 @@ export const createBookingExportIndex = (
         attachmentsByBooking.set(attachment.booking_id, bookingAttachments);
     }
 
-    const attachmentColumns: BookingExportColumn[] = [
-        { key: 'documentation_files', label: 'Dokumentasi (di ZIP)' },
-        { key: 'documentation_links', label: 'Tautan Dokumentasi' },
-        { key: 'meeting_minutes_files', label: 'Notulensi (di ZIP)' },
-        { key: 'meeting_minutes_links', label: 'Tautan Notulensi' },
-    ];
     const identityColumn = payload.columns.some((column) => column.key === 'id')
         ? []
         : [{ key: 'id' as const, label: 'ID' }];
+    const numberColumns = payload.columns.filter(
+        (column) => column.key === 'number',
+    );
+    const contextColumns = payload.columns.filter((column) =>
+        ['activity', 'date'].includes(column.key),
+    );
+    const attachmentColumns: BookingExportColumn[] = [];
+
+    if (includeDocumentation) {
+        attachmentColumns.push(
+            { key: 'documentation_files', label: 'Dokumentasi (di ZIP)' },
+            { key: 'documentation_links', label: 'Tautan Dokumentasi' },
+        );
+    }
+
+    if (includeMeetingMinutes) {
+        attachmentColumns.push(
+            { key: 'meeting_minutes_files', label: 'Notulensi (di ZIP)' },
+            { key: 'meeting_minutes_links', label: 'Tautan Notulensi' },
+        );
+    }
 
     return {
         ...payload,
-        columns: [...payload.columns, ...identityColumn, ...attachmentColumns],
+        title:
+            includeDocumentation && includeMeetingMinutes
+                ? 'Indeks Dokumentasi dan Notulensi'
+                : includeDocumentation
+                  ? 'Indeks Dokumentasi'
+                  : includeMeetingMinutes
+                    ? 'Indeks Notulensi'
+                    : 'Indeks Lampiran',
+        columns: [
+            ...numberColumns,
+            ...identityColumn,
+            ...payload.columns.filter((column) => column.key === 'id'),
+            ...contextColumns.filter((column) => column.key !== 'id'),
+            ...attachmentColumns,
+        ],
         rows: payload.rows.map((row) => {
-            const bookingId = Number(row.booking_id);
+            const bookingId = Number(row.booking_id ?? row.id);
             const attachments = attachmentsByBooking.get(bookingId) ?? [];
             const valuesFor = (
                 type: BookingExportAttachment['type'],
@@ -103,16 +161,53 @@ export const createBookingExportIndex = (
             return {
                 ...row,
                 id: row.id ?? row.booking_id,
-                documentation_files: valuesFor('documentation', 'archive_path'),
-                documentation_links: valuesFor('documentation', 'url'),
-                meeting_minutes_files: valuesFor(
-                    'meeting_minutes',
-                    'archive_path',
-                ),
-                meeting_minutes_links: valuesFor('meeting_minutes', 'url'),
+                ...(includeDocumentation && {
+                    documentation_files: valuesFor(
+                        'documentation',
+                        'archive_path',
+                    ),
+                    documentation_links: valuesFor('documentation', 'url'),
+                }),
+                ...(includeMeetingMinutes && {
+                    meeting_minutes_files: valuesFor(
+                        'meeting_minutes',
+                        'archive_path',
+                    ),
+                    meeting_minutes_links: valuesFor('meeting_minutes', 'url'),
+                }),
             };
         }),
     };
+};
+
+export const createBookingExportFiles = async (
+    format: BookingExportFormat,
+    payload: BookingExportPayload,
+    includeDocumentation: boolean,
+    includeMeetingMinutes: boolean,
+): Promise<{ information: Blob; attachmentIndex?: Blob }> => {
+    const informationPayload = createBookingInformationIndex(payload);
+
+    if (!includeDocumentation && !includeMeetingMinutes) {
+        return {
+            information: await createBookingExportBlob(
+                format,
+                informationPayload,
+            ),
+        };
+    }
+
+    const attachmentPayload = createBookingAttachmentIndex(
+        payload,
+        includeDocumentation,
+        includeMeetingMinutes,
+    );
+    const [information, attachmentIndex] = await Promise.all([
+        createBookingExportBlob(format, informationPayload),
+        createBookingExportBlob(format, attachmentPayload),
+    ]);
+
+    return { information, attachmentIndex };
 };
 
 const cellValue = (
@@ -198,7 +293,7 @@ const exportExcel = async (payload: BookingExportPayload): Promise<Blob> => {
             ),
         ],
         {
-            sheet: 'Indeks Peminjaman',
+            sheet: payload.title?.slice(0, 31) ?? 'Indeks Peminjaman',
             columns: payload.columns.map((column) => ({
                 width: Math.min(
                     45,
@@ -230,7 +325,7 @@ const exportPdf = async (payload: BookingExportPayload): Promise<Blob> => {
     });
 
     document.setFontSize(16);
-    document.text('Laporan Peminjaman Ruangan', 14, 16);
+    document.text(payload.title ?? 'Laporan Peminjaman Ruangan', 14, 16);
     document.setFontSize(9);
     document.setTextColor(90);
     document.text(

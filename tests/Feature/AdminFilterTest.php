@@ -358,7 +358,8 @@ it('includes private file paths and external result links in archive export data
         'columns' => ['activity'],
         'statuses' => ['FINISHED'],
         'period' => 'all',
-        'include_attachments' => true,
+        'include_documentation' => true,
+        'include_meeting_minutes' => true,
     ])->assertOk()
         ->assertJsonPath('rows.0.booking_id', $booking->id)
         ->assertJsonPath('attachments.0.id', $documentation->id)
@@ -366,9 +367,19 @@ it('includes private file paths and external result links in archive export data
         ->assertJsonPath('attachments.1.id', $minutesLink->id)
         ->assertJsonPath('attachments.1.archive_path', null)
         ->assertJsonPath('attachments.1.url', $minutesUrl);
+
+    $this->actingAs($admin)->json('POST', '/admin/bookings/export-data', [
+        'columns' => ['activity'],
+        'statuses' => ['FINISHED'],
+        'period' => 'all',
+        'include_documentation' => true,
+        'include_meeting_minutes' => false,
+    ])->assertOk()
+        ->assertJsonCount(1, 'attachments')
+        ->assertJsonPath('attachments.0.id', $documentation->id);
 });
 
-it('downloads a ZIP with the selected index and only matching uploaded result files', function () {
+it('downloads two indexes and only the selected category of matching uploaded files', function () {
     Storage::fake('local');
     $admin = filterUser('Admin', 'archive-download-admin', 'admin');
     $room = filterRoom('Archive download room');
@@ -428,7 +439,10 @@ it('downloads a ZIP with the selected index and only matching uploaded result fi
         'period' => 'date',
         'date' => '2026-09-03',
         'format' => 'csv',
-        'index' => UploadedFile::fake()->createWithContent('index.csv', "ID,Kegiatan\n{$booking->id},Included meeting"),
+        'include_documentation' => true,
+        'include_meeting_minutes' => false,
+        'booking_index' => UploadedFile::fake()->createWithContent('informasi-peminjaman.csv', "ID,Kegiatan\n{$booking->id},Included meeting"),
+        'attachment_index' => UploadedFile::fake()->createWithContent('indeks-lampiran.csv', "ID,Dokumentasi\n{$booking->id},photo.png"),
     ])->assertOk()->assertDownload();
 
     $archivePath = $response->baseResponse->getFile()->getPathname();
@@ -437,9 +451,10 @@ it('downloads a ZIP with the selected index and only matching uploaded result fi
 
     try {
         expect($archive->numFiles)->toBe(3);
-        expect($archive->getFromName('index.csv'))->toBe("ID,Kegiatan\n{$booking->id},Included meeting");
+        expect($archive->getFromName('informasi-peminjaman.csv'))->toBe("ID,Kegiatan\n{$booking->id},Included meeting");
+        expect($archive->getFromName('indeks-lampiran.csv'))->toBe("ID,Dokumentasi\n{$booking->id},photo.png");
         expect($archive->getFromName("2026/ID-{$booking->id}/dokumentasi/{$documentation->id}-photo.png"))->toBe('photo contents');
-        expect($archive->getFromName("2026/ID-{$booking->id}/notulensi/{$minutes->id}-minutes.pdf"))->toBe('minutes contents');
+        expect($archive->getFromName("2026/ID-{$booking->id}/notulensi/{$minutes->id}-minutes.pdf"))->toBeFalse();
         expect($archive->getFromName("2026/ID-{$excludedBooking->id}/dokumentasi/{$excludedBooking->id}-excluded.png"))->toBeFalse();
     } finally {
         $archive->close();
@@ -465,7 +480,7 @@ it('rejects unsupported booking export options through its form request', functi
         ->assertJsonValidationErrors(['columns.0', 'statuses.0', 'period']);
 });
 
-it('requires an index file and a supported format for archive exports', function () {
+it('requires both indexes and attachment choices for archive exports', function () {
     $admin = filterUser('Admin', 'invalid-archive-admin', 'admin');
 
     $this->actingAs($admin)
@@ -476,7 +491,13 @@ it('requires an index file and a supported format for archive exports', function
             'format' => 'docx',
         ])
         ->assertUnprocessable()
-        ->assertJsonValidationErrors(['format', 'index']);
+        ->assertJsonValidationErrors([
+            'format',
+            'include_documentation',
+            'include_meeting_minutes',
+            'booking_index',
+            'attachment_index',
+        ]);
 });
 
 it('restricts booking export queries to administrators', function () {
@@ -520,6 +541,25 @@ it('accepts the refreshed xsrf cookie for export after login rotates the csrf to
     $this->flushHeaders()->json('POST', '/admin/bookings/export-data', $query, [
         'X-XSRF-TOKEN' => $cookie->getValue(),
     ])->assertOk()->assertJsonCount(0, 'rows');
+
+    $archiveResponse = $this->flushHeaders()->post('/admin/bookings/export-archive', [
+        'columns' => ['id'],
+        'statuses' => ['FINISHED'],
+        'period' => 'all',
+        'format' => 'csv',
+        'include_documentation' => false,
+        'include_meeting_minutes' => false,
+        'booking_index' => UploadedFile::fake()->createWithContent('informasi-peminjaman.csv', "ID\n"),
+        'attachment_index' => UploadedFile::fake()->createWithContent('indeks-lampiran.csv', "ID\n"),
+    ], [
+        'Accept' => 'application/json, application/zip',
+        'X-XSRF-TOKEN' => $cookie->getValue(),
+    ])->assertOk()->assertDownload();
+    $archivePath = $archiveResponse->baseResponse->getFile()->getPathname();
+
+    if (is_file($archivePath)) {
+        unlink($archivePath);
+    }
 });
 
 it('provides export choices that the export endpoint accepts', function () {

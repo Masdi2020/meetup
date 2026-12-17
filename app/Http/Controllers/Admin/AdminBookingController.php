@@ -56,7 +56,8 @@ class AdminBookingController extends Controller
             $request->searchTerm(),
             $request->statusFilter(),
             $request->roomId(),
-            $request->indexFile(),
+            $request->bookingIndexFile(),
+            $request->attachmentIndexFile(),
             $request->exportFormat(),
         );
 

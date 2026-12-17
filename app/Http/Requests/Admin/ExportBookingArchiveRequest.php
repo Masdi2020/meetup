@@ -15,7 +15,10 @@ class ExportBookingArchiveRequest extends ExportBookingRequest
         return [
             ...parent::rules(),
             'format' => ['required', 'string', Rule::in(['pdf', 'xlsx', 'csv'])],
-            'index' => ['required', 'file', 'max:5120'],
+            'include_documentation' => ['required', 'boolean'],
+            'include_meeting_minutes' => ['required', 'boolean'],
+            'booking_index' => ['required', 'file', 'max:5120'],
+            'attachment_index' => ['required', 'file', 'max:5120'],
         ];
     }
 
@@ -24,12 +27,23 @@ class ExportBookingArchiveRequest extends ExportBookingRequest
         return $this->string('format')->toString();
     }
 
-    public function indexFile(): UploadedFile
+    public function bookingIndexFile(): UploadedFile
     {
-        $file = $this->file('index');
+        $file = $this->file('booking_index');
 
         if (! $file instanceof UploadedFile) {
-            throw new LogicException('File indeks ekspor tidak ditemukan setelah validasi.');
+            throw new LogicException('Indeks informasi peminjaman tidak ditemukan setelah validasi.');
+        }
+
+        return $file;
+    }
+
+    public function attachmentIndexFile(): UploadedFile
+    {
+        $file = $this->file('attachment_index');
+
+        if (! $file instanceof UploadedFile) {
+            throw new LogicException('Indeks lampiran tidak ditemukan setelah validasi.');
         }
 
         return $file;
