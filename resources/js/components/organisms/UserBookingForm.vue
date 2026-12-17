@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useForm } from '@inertiajs/vue3';
+import { useForm, usePage } from '@inertiajs/vue3';
 import { Check } from '@lucide/vue';
 import { computed, nextTick, onMounted, ref, toRef, watch } from 'vue';
 import { VCalendarInput } from '@/components/atoms';
@@ -10,8 +10,16 @@ import {
 } from '@/components/molecules';
 import { AppModal } from '@/components/organisms';
 import { useBookingAvailability } from '@/composables/useBookingAvailability';
+import {
+    clearBookingDraft,
+    getBookingDraftBanner,
+    loadBookingDraft,
+    saveBookingDraft,
+    setBookingDraftBanner,
+} from '@/lib/bookingDraft';
 import { localDateString } from '@/lib/dates';
 import { store } from '@/routes/booking';
+import type { Auth } from '@/types/auth';
 import type { BookingRoom } from '@/types/room';
 
 const today = localDateString();
@@ -23,6 +31,8 @@ const { rooms, sheet = false } = defineProps<{
     sheet?: boolean;
     rooms: BookingRoom[];
 }>();
+const page = usePage<{ auth: Auth }>();
+const userId = page.props.auth.user.id;
 
 const form = useForm({
     room_id: null as number | null,
@@ -36,6 +46,8 @@ const form = useForm({
 });
 
 const submitted = ref(false);
+const restoringDraft = ref(false);
+const clearingDraft = ref(false);
 
 const hasWarning = (field: string): boolean => {
     if (form.errors[field as keyof typeof form.errors]) {
@@ -119,8 +131,13 @@ const submitBooking = () => {
                 showSuccessDialog.value = true;
             }
 
+            clearingDraft.value = true;
+            clearBookingDraft(userId);
             form.reset();
             submitted.value = false;
+            void nextTick(() => {
+                clearingDraft.value = false;
+            });
         },
     });
 };
@@ -141,7 +158,30 @@ const hasDisplay = computed(() => {
     return selectedRoom.value?.has_display ?? false;
 });
 
-onMounted(() => {
+onMounted(async () => {
+    const draft = loadBookingDraft(userId);
+
+    if (draft) {
+        const savedRoom = rooms.find((room) => room.id === draft.room_id);
+
+        restoringDraft.value = true;
+        form.room_id = savedRoom?.id ?? null;
+        form.date = draft.date;
+        form.start_time = savedRoom ? draft.start_time : '';
+        form.end_time = savedRoom ? draft.end_time : '';
+        form.title = draft.title;
+        form.participants = draft.participants;
+        form.request = draft.request;
+        form.banner = savedRoom?.has_display
+            ? getBookingDraftBanner(userId)
+            : null;
+        setBookingDraftBanner(userId, form.banner);
+        await nextTick();
+        restoringDraft.value = false;
+
+        return;
+    }
+
     const savedRoomId = localStorage.getItem('booking_room_id');
 
     if (!savedRoomId) {
@@ -161,6 +201,42 @@ onMounted(() => {
 });
 
 watch(
+    [
+        () => form.room_id,
+        () => form.date,
+        () => form.start_time,
+        () => form.end_time,
+        () => form.title,
+        () => form.participants,
+        () => form.request,
+    ],
+    () => {
+        if (restoringDraft.value || clearingDraft.value) {
+            return;
+        }
+
+        saveBookingDraft(userId, {
+            room_id: form.room_id,
+            date: form.date,
+            start_time: form.start_time,
+            end_time: form.end_time,
+            title: form.title,
+            participants: form.participants,
+            request: form.request,
+        });
+    },
+);
+
+watch(
+    () => form.banner,
+    (banner) => {
+        if (!restoringDraft.value && !clearingDraft.value) {
+            setBookingDraftBanner(userId, banner);
+        }
+    },
+);
+
+watch(
     () => form.room_id,
     () => {
         form.clearErrors('room_id');
@@ -168,6 +244,10 @@ watch(
 );
 
 watch([() => form.room_id, () => form.date], () => {
+    if (restoringDraft.value) {
+        return;
+    }
+
     form.start_time = '';
     form.end_time = '';
 });

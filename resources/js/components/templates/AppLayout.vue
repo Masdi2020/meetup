@@ -170,7 +170,6 @@ const isDrawerActive = computed(
         />
         <Sidebar
             v-if="!isUser || !isMobile"
-            :show-account="!isUser"
             id="app-navigation"
             class="navigation-drawer"
             :inert="isMobile && !isOpen"
@@ -240,15 +239,6 @@ const isDrawerActive = computed(
             tabindex="-1"
         >
             <div class="content-inner">
-                <header
-                    v-if="isUser && !isMobile"
-                    class="mb-4 flex justify-end"
-                >
-                    <AccountMenu
-                        :user="page.props.auth.user"
-                        :profile-active="currentPath === editProfile.url()"
-                    />
-                </header>
                 <slot />
             </div>
         </main>

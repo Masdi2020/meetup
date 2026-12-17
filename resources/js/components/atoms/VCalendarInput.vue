@@ -107,7 +107,7 @@ function initializeTime() {
 }
 
 watch(
-    [() => props.mode, () => props.disabled, () => props.rules, model],
+    [() => props.mode, () => props.disabled, () => props.rules],
     initializeTime,
     { immediate: true, flush: 'post' },
 );
@@ -140,7 +140,7 @@ const fallbackPlaceholder = computed(() =>
         :aria-invalid="invalid"
     >
         <DatePicker
-            v-if="!disabled"
+            v-show="!disabled || model"
             v-model.string="pickerModel"
             mode="time"
             :masks="masks"
@@ -151,7 +151,7 @@ const fallbackPlaceholder = computed(() =>
             is24hr
             hide-time-header
         />
-        <span v-else class="calendar-input__empty-time">
+        <span v-show="disabled && !model" class="calendar-input__empty-time">
             {{ model || '-- : --' }}
         </span>
     </fieldset>

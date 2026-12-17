@@ -2,7 +2,14 @@ import { router } from '@inertiajs/vue3';
 import { useEcho } from '@laravel/echo-vue';
 import { onBeforeUnmount, onMounted } from 'vue';
 
-export function useBookingUpdates(refresh: () => void | Promise<void>) {
+type BookingUpdateOptions = {
+    refreshOnMount?: boolean;
+};
+
+export function useBookingUpdates(
+    refresh: () => void | Promise<void>,
+    options: BookingUpdateOptions = {},
+) {
     let active = true;
     let running = false;
     let pending = false;
@@ -59,8 +66,10 @@ export function useBookingUpdates(refresh: () => void | Promise<void>) {
     }
 
     onMounted(() => {
-        // Catch up on initial subscription, reconnection, and returning tabs.
-        scheduleRefresh();
+        if (options.refreshOnMount !== false) {
+            scheduleRefresh();
+        }
+
         document.addEventListener('visibilitychange', onVisibilityChange);
     });
 

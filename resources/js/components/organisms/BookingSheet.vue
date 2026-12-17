@@ -1,13 +1,16 @@
 <script setup lang="ts">
 import { X } from '@lucide/vue';
+import { useMediaQuery } from '@vueuse/core';
 import { ref } from 'vue';
 import { AddButton } from '@/components/atoms';
 import UserBookingForm from '@/components/organisms/UserBookingForm.vue';
+import { index as bookingIndex } from '@/routes/booking';
 import type { BookingRoom } from '@/types/room';
 
 defineProps<{ rooms: BookingRoom[] }>();
 const dialog = ref<HTMLDialogElement | null>(null);
 const started = ref(false);
+const isMobile = useMediaQuery('(max-width: 768px)');
 
 function open() {
     started.value = true;
@@ -18,6 +21,14 @@ function open() {
 <template>
     <div class="contents">
         <AddButton
+            v-if="!isMobile"
+            label="Peminjaman"
+            :show-verb="false"
+            :href="bookingIndex.url()"
+            size="sm"
+        />
+        <AddButton
+            v-else
             label="Peminjaman"
             :show-verb="false"
             size="sm"
@@ -58,6 +69,12 @@ function open() {
 </template>
 
 <style scoped>
+:deep(.add-action--link) {
+    display: inline-flex;
+    min-height: 36px;
+    border-radius: var(--ui-radius);
+}
+
 .booking-sheet {
     position: fixed;
     inset: auto 0 0;
