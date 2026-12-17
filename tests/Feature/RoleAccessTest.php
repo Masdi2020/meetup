@@ -301,6 +301,37 @@ it('filters audit entries by super admin role', function () {
             ->where('stats.admin', 1));
 });
 
+it('filters audit entries by user name or username', function () {
+    $actor = roleAccessUser('super_admin');
+    $target = roleAccessUser('user', 'budi.audit');
+    $target->name = 'admin';
+    $target->save();
+
+    Audit::create([
+        'entity_type' => 'User',
+        'entity_id' => $target->id,
+        'action' => 'updated',
+        'old_values' => null,
+        'new_values' => ['name' => 'Budi Santoso'],
+        'changed_by' => $target->id,
+        'ip_address' => '127.0.0.1',
+        'comment' => 'Profil diperbarui',
+        'created_at' => now(),
+    ]);
+
+    $this->actingAs($actor)
+        ->get('/admin/audits?search=Admin')
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('audits.data.0.user.name', 'admin'));
+
+    $this->actingAs($actor)
+        ->get('/admin/audits?search=BUDI.AUDIT')
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('audits.data.0.user.username', 'budi.audit'));
+});
+
 it('checks the current target and actor roles before resetting a password', function (bool $promoteTarget) {
     $actor = roleAccessUser('admin');
     $target = roleAccessUser('user', 'target');

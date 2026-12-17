@@ -81,6 +81,7 @@ export interface PaginationLink {
 export interface AuditUser {
     id: number;
     name: string;
+    username: string;
     role: UserRole | string;
 }
 

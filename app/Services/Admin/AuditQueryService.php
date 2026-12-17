@@ -10,13 +10,15 @@ class AuditQueryService
     public function pageData(string $search, string $role): array
     {
         $audits = Audit::query()
-            ->with(['user:id,name,role_id'])
+            ->with(['user:id,name,username,role_id'])
             ->when($search !== '', function ($query) use ($search) {
                 $query->where(function ($query) use ($search) {
-                    $query->where('action', 'like', "%{$search}%")
-                        ->orWhere('comment', 'like', "%{$search}%")
-                        ->orWhere('entity_type', 'like', "%{$search}%")
-                        ->orWhereHas('user', fn ($query) => $query->where('name', 'like', "%{$search}%"));
+                    $query->whereLike('action', "%{$search}%")
+                        ->orWhereLike('comment', "%{$search}%")
+                        ->orWhereLike('entity_type', "%{$search}%")
+                        ->orWhereHas('user', fn ($query) => $query
+                            ->whereLike('name', "%{$search}%")
+                            ->orWhereLike('username', "%{$search}%"));
                 });
             })
             ->when(

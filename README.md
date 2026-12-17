@@ -6,6 +6,7 @@ Meeting Room adalah aplikasi web untuk mengelola peminjaman ruang rapat. Aplikas
 
 - [Fitur utama](#fitur-utama)
 - [Hak akses](#hak-akses)
+- [Panduan penggunaan](#panduan-penggunaan)
 - [Tech stack](#tech-stack)
 - [Instalasi lokal](#instalasi-lokal)
 - [Menjalankan aplikasi](#menjalankan-aplikasi)
@@ -30,13 +31,18 @@ Meeting Room adalah aplikasi web untuk mengelola peminjaman ruang rapat. Aplikas
 
 ## Hak akses
 
-| Peran     | Kegunaan                                                                                  | Halaman awal    |
-| --------- | ----------------------------------------------------------------------------------------- | --------------- |
-| `user`    | Melihat ketersediaan, mengajukan dan mengelola peminjaman sendiri, mengunggah hasil rapat | `/availability` |
-| `admin`   | Mengelola peminjaman, data master, pengguna, ekspor, audit, dan pengaturan                | `/admin`        |
-| `display` | Memilih ruangan dan menampilkan banner rapat                                              | `/display`      |
+| Peran          | Kegunaan                                                                                       | Halaman awal    |
+| -------------- | ---------------------------------------------------------------------------------------------- | --------------- |
+| `user`         | Melihat ketersediaan, mengajukan dan mengelola peminjaman sendiri, mengunggah hasil rapat      | `/availability` |
+| `admin`        | Mengelola peminjaman, ruangan, fasilitas, ekspor; melihat akun dan reset password akun non-Super Admin | `/admin` |
+| `super_admin`  | Semua akses admin, termasuk mengelola akun, menghapus peminjaman, audit, dan pengaturan sistem | `/admin`        |
+| `display`      | Memilih ruangan dan menampilkan banner rapat                                                   | `/display`      |
 
 Login menggunakan **username dan password** melalui `/login`. Akun pengguna dikelola oleh admin; tidak tersedia halaman registrasi publik.
+
+## Panduan penggunaan
+
+Lihat [Panduan Penggunaan Aplikasi](./PANDUAN_PENGGUNA.md) untuk langkah penggunaan bagi User, Admin, dan Super Admin.
 
 ## Tech stack
 
@@ -212,7 +218,7 @@ Waktu peminjaman menggunakan menit `00`, `15`, `30`, atau `45`. Waktu selesai ha
 | Jenis             | Format         | Batas                                                 |
 | ----------------- | -------------- | ----------------------------------------------------- |
 | Banner peminjaman | JPG, JPEG, PNG | 5 MB per file                                         |
-| Dokumentasi rapat | JPG, JPEG, PNG | 5 MB per file, maksimal 10 file per permintaan unggah |
+| Dokumentasi rapat | JPG, JPEG, PNG | 5 MB per file, maksimal 3 foto |
 | Notulen rapat     | PDF, DOC, DOCX | 5 MB per file                                         |
 
 Hasil rapat hanya dapat dikelola setelah peminjaman `FINISHED`. Unggahan notulen baru menggantikan notulen sebelumnya.
