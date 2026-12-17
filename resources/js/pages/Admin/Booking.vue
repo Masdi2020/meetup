@@ -402,6 +402,18 @@ function confirmFinish() {
                         {{ detailBooking?.request || '-' }}
                     </p>
                 </div>
+                <div v-if="detailBooking?.room_has_display" class="col-span-2">
+                    <p class="text-sm text-gray-500">Banner display</p>
+                    <img
+                        v-if="detailBooking.banner"
+                        :src="`/storage/${detailBooking.banner.path}`"
+                        :alt="detailBooking.banner.original_filename"
+                        class="mt-2 max-h-56 w-full rounded-lg border object-contain"
+                    />
+                    <p v-else class="mt-1 font-medium text-slate-600">
+                        Tidak Ada Banner
+                    </p>
+                </div>
                 <div v-if="detailBooking?.processed_notes" class="col-span-2">
                     <p class="text-sm text-gray-500">Processed Note</p>
                     <p class="mt-1 font-medium">

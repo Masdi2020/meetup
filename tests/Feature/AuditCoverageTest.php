@@ -78,6 +78,7 @@ it('audits room data facilities and availability changes', function () {
 });
 
 it('audits user management without storing passwords', function () {
+    config(['auth.default_password' => 'configured-reset-password']);
     $admin = auditAdmin('audit-super', 'super_admin');
 
     $this->actingAs($admin)->post('/admin/users', [

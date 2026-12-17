@@ -113,6 +113,13 @@ class Booking extends Model
     }
 
     /** @return HasOne<BookingAttachment, $this> */
+    public function banner(): HasOne
+    {
+        return $this->hasOne(BookingAttachment::class)
+            ->where('type', BookingAttachmentType::Banner->value);
+    }
+
+    /** @return HasOne<BookingAttachment, $this> */
     public function meetingMinutes(): HasOne
     {
         return $this->hasOne(BookingAttachment::class)

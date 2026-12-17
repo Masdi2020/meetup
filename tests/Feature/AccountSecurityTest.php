@@ -42,12 +42,14 @@ it('allows logout while a password change is required', function () {
 });
 
 it('invalidates an existing session and remember token after an administrative reset', function () {
+    config(['auth.default_password' => 'configured-reset-password']);
     $user = securityUser();
     $admin = securityUser('admin');
     $user->forceFill(['remember_token' => 'previous-token'])->save();
     $this->post('/login', ['username' => $user->username, 'password' => 'old-password'])->assertRedirect();
 
     $password = app(UserService::class)->resetPassword($user, $admin->id);
+    expect($password)->toBe('configured-reset-password');
     expect($user->fresh()->remember_token)->not->toBe('previous-token');
     Auth::forgetGuards();
 
@@ -85,6 +87,7 @@ it('retains only the username when login fails', function () {
 });
 
 it('rejects the old display remember cookie after a password reset', function () {
+    config(['auth.default_password' => 'configured-reset-password']);
     $display = securityUser('display');
     $admin = securityUser('admin');
     $response = $this->post('/login', ['username' => 'display', 'password' => 'old-password'])->assertRedirect();
@@ -97,6 +100,20 @@ it('rejects the old display remember cookie after a password reset', function ()
     Auth::forgetGuards();
 
     $this->withCookie($cookieName, $cookie->getValue())->getJson('/profile')->assertUnauthorized();
+});
+
+it('refuses to reset a password when DEFAULT_PASSWORD is missing', function () {
+    config(['auth.default_password' => null]);
+    $user = securityUser();
+    $admin = securityUser('admin');
+    $originalPassword = $user->password;
+
+    expect(fn () => app(UserService::class)->resetPassword($user, $admin->id))
+        ->toThrow(RuntimeException::class, 'Isi DEFAULT_PASSWORD sebelum mereset password pengguna.');
+    expect($user->fresh()->password)->toBe($originalPassword);
+    $this->assertDatabaseMissing('audits', [
+        'entity_type' => 'User', 'entity_id' => $user->id, 'action' => 'password_reset',
+    ]);
 });
 
 it('renews display auto login after changing its own password', function (bool $forced) {

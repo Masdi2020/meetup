@@ -85,6 +85,7 @@ it('limits account management to viewing and password resets for admins', functi
 });
 
 it('allows admins to reset passwords for non-super-admin accounts without changing their roles', function (string $code) {
+    config(['auth.default_password' => 'configured-reset-password']);
     $actor = roleAccessUser('admin');
     $target = roleAccessUser($code, 'target');
     $before = $target->password;
@@ -96,6 +97,7 @@ it('allows admins to reset passwords for non-super-admin accounts without changi
     expect($target->fresh()->password)->not->toBe($before)
         ->and($target->fresh()->role)->toBe($code)
         ->and($target->fresh()->force_change_password)->toBeTrue();
+    expect(Hash::check('configured-reset-password', $target->fresh()->password))->toBeTrue();
     $this->assertDatabaseHas('audits', [
         'entity_type' => 'User', 'entity_id' => $target->id, 'action' => 'password_reset', 'changed_by' => $actor->id,
     ]);
@@ -226,6 +228,7 @@ it('protects super admin accounts from changes by an admin', function (string $m
 })->with([['PUT', ''], ['POST', '/reset-password'], ['DELETE', '']]);
 
 it('allows a super admin to reset another super admins password', function () {
+    config(['auth.default_password' => 'configured-reset-password']);
     $actor = roleAccessUser('super_admin');
     $target = roleAccessUser('super_admin', 'super');
     $oldPassword = $target->password;
@@ -235,6 +238,7 @@ it('allows a super admin to reset another super admins password', function () {
 
     expect($target->fresh()->password)->not->toBe($oldPassword)
         ->and($target->fresh()->force_change_password)->toBeTrue();
+    expect(Hash::check('configured-reset-password', $target->fresh()->password))->toBeTrue();
 });
 
 it('authorizes booking broadcasts using the assigned role', function (string $code, bool $allowed) {
@@ -295,6 +299,37 @@ it('filters audit entries by super admin role', function () {
             ->has('audits.data', 1)
             ->where('audits.data.0.user.role', 'super_admin')
             ->where('stats.admin', 1));
+});
+
+it('filters audit entries by user name or username', function () {
+    $actor = roleAccessUser('super_admin');
+    $target = roleAccessUser('user', 'budi.audit');
+    $target->name = 'admin';
+    $target->save();
+
+    Audit::create([
+        'entity_type' => 'User',
+        'entity_id' => $target->id,
+        'action' => 'updated',
+        'old_values' => null,
+        'new_values' => ['name' => 'Budi Santoso'],
+        'changed_by' => $target->id,
+        'ip_address' => '127.0.0.1',
+        'comment' => 'Profil diperbarui',
+        'created_at' => now(),
+    ]);
+
+    $this->actingAs($actor)
+        ->get('/admin/audits?search=Admin')
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('audits.data.0.user.name', 'admin'));
+
+    $this->actingAs($actor)
+        ->get('/admin/audits?search=BUDI.AUDIT')
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('audits.data.0.user.username', 'budi.audit'));
 });
 
 it('checks the current target and actor roles before resetting a password', function (bool $promoteTarget) {

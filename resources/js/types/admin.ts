@@ -45,6 +45,11 @@ export interface AdminBooking {
     id: number;
     room_id: number;
     room: string;
+    room_has_display: boolean;
+    banner: {
+        original_filename: string;
+        path: string;
+    } | null;
     borrower: string;
     activity: string;
     date: string;
@@ -76,6 +81,7 @@ export interface PaginationLink {
 export interface AuditUser {
     id: number;
     name: string;
+    username: string;
     role: UserRole | string;
 }
 

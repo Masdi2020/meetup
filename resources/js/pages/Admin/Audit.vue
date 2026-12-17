@@ -127,7 +127,7 @@ function formatValue(value: unknown) {
         <!-- Filter -->
         <AdminSearchPanel
             v-model="search"
-            placeholder="Cari aktivitas..."
+            placeholder="Cari aktivitas atau nama pengguna..."
             :filter-columns="1"
             :filters-active="Boolean(roleFilter)"
             @search="applyFilters"

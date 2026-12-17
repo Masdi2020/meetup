@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use RuntimeException;
 
 class UserService
 {
@@ -83,9 +84,7 @@ class UserService
 
     public function resetPassword(User $user, int $actorId): string
     {
-        $password = Str::password(length: 8, symbols: false);
-
-        DB::transaction(function () use ($user, $password, $actorId) {
+        return DB::transaction(function () use ($user, $actorId) {
             // Lock in ID order so simultaneous resets cannot deadlock each other.
             $ids = array_unique([$user->id, $actorId]);
             sort($ids);
@@ -103,6 +102,12 @@ class UserService
                 'Hanya Super Admin yang dapat mereset password Super Admin.',
             );
 
+            $password = config('auth.default_password');
+
+            if (! is_string($password) || trim($password) === '') {
+                throw new RuntimeException('Isi DEFAULT_PASSWORD sebelum mereset password pengguna.');
+            }
+
             $oldForceChangePassword = (bool) $user->force_change_password;
             $user->forceFill([
                 'password' => Hash::make($password),
@@ -119,9 +124,9 @@ class UserService
                 $actorId,
                 'password pengguna direset oleh admin',
             );
-        });
 
-        return $password;
+            return $password;
+        });
     }
 
     public function delete(User $user, int $actorId): void
